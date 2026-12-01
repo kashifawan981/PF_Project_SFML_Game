@@ -1,290 +1,484 @@
 #include <iostream>
-#include <fstream>
 #include <cmath>
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
 #include <SFML/Window.hpp>
-#include <cstdlib>
-#include <ctime>
 
 using namespace sf;
 using namespace std;
 
-int screen_x = 1136;   // Global variable...
-int screen_y = 896;
+const int screen_x = 1152;
+const int screen_y = 896;
 
-void display_level(RenderWindow& window, char**lvl, Texture& bgTex,Sprite& bgSprite,Texture& blockTexture,Sprite& blockSprite, const int height, const int width, const int cell_size)
+const int cell_size = 64;
+const int height = 14;
+const int width = 18;
+
+// Player position means:
+// player_x = horizontal centre of the character
+// player_y = bottom/feet position of the character
+const float PLAYER_HALF_WIDTH = 18.0f;
+const float PLAYER_HEIGHT = 90.0f;
+const float CROUCH_HEIGHT = 60.0f;
+
+bool isSolid(char** lvl, int row, int col)
 {
-	window.draw(bgSprite);
+    // Outside the map is treated as empty here.
+    // Screen-edge handling will be added with the level system.
+    if (row < 0 || row >= height || col < 0 || col >= width)
+        return false;
 
-	for (int i = 0; i < height; i += 1)
-	{
-		for (int j = 0; j < width; j += 1)
-		{
-
-			if (lvl[i][j] == '#')
-			{
-				blockSprite.setPosition(j * cell_size, i * cell_size);
-				window.draw(blockSprite);
-			}
-		}
-	}
-
+    return lvl[row][col] == '#';
 }
 
-void player_gravity(char** lvl, float& offset_y, float& velocityY, bool& onGround, const float& gravity, float& terminal_Velocity, float& player_x, float& player_y, const int cell_size, int& Pheight, int& Pwidth)
+void display_level(RenderWindow& window, char** lvl,
+                   Sprite& bgSprite, Sprite& blockSprite)
 {
-	offset_y = player_y;
+    // Background stays fixed for this screen.
+    window.draw(bgSprite);
 
-	offset_y += velocityY;
-
-	char bottom_left_down = lvl[(int)(offset_y + Pheight) / cell_size][(int)(player_x ) / cell_size];
-	char bottom_right_down = lvl[(int)(offset_y  + Pheight) / cell_size][(int)(player_x + Pwidth) / cell_size];
-	char bottom_mid_down = lvl[(int)(offset_y + Pheight) / cell_size][(int)(player_x + Pwidth / 2) / cell_size];
-
-	if (bottom_left_down == '#' || bottom_mid_down == '#' || bottom_right_down == '#')
-	{
-		onGround = true;
-	}
-	else
-	{
-		player_y = offset_y;
-		onGround = false;
-	}
-
-	if (!onGround)
-	{
-		velocityY += gravity;
-		if (velocityY >= terminal_Velocity) velocityY = terminal_Velocity;
-	}
-
-	else
-	{
-		velocityY = 0;
-	}
+    for (int i = 0; i < height; i++)
+    {
+        for (int j = 0; j < width; j++)
+        {
+            if (lvl[i][j] == '#')
+            {
+                blockSprite.setPosition(
+                    static_cast<float>(j * cell_size),
+                    static_cast<float>(i * cell_size)
+                );
+                window.draw(blockSprite);
+            }
+        }
+    }
 }
 
+bool touchesSolidHorizontally(char** lvl, float nextX,
+                              float playerY, float playerHeight)
+{
+    float left = nextX - PLAYER_HALF_WIDTH;
+    float right = nextX + PLAYER_HALF_WIDTH;
+
+    float top = playerY - playerHeight;
+    float middle = top + playerHeight / 2.0f;
+    float bottom = playerY - 2.0f;
+
+    int leftCol = static_cast<int>(floor(left / cell_size));
+    int rightCol = static_cast<int>(floor(right / cell_size));
+
+    int topRow = static_cast<int>(floor(top / cell_size));
+    int middleRow = static_cast<int>(floor(middle / cell_size));
+    int bottomRow = static_cast<int>(floor(bottom / cell_size));
+
+    if (isSolid(lvl, topRow, leftCol) ||
+        isSolid(lvl, middleRow, leftCol) ||
+        isSolid(lvl, bottomRow, leftCol) ||
+        isSolid(lvl, topRow, rightCol) ||
+        isSolid(lvl, middleRow, rightCol) ||
+        isSolid(lvl, bottomRow, rightCol))
+    {
+        return true;
+    }
+
+    return false;
+}
+
+void player_gravity(char** lvl, float& playerY, float& velocityY,
+                    bool& onGround, float gravity,
+                    float terminalVelocity, float playerX,
+                    float playerHeight)
+{
+    float nextY = playerY + velocityY;
+
+    if (velocityY >= 0)
+    {
+        // Check the floor under the player's left, centre and right.
+        float left = playerX - PLAYER_HALF_WIDTH;
+        float middle = playerX;
+        float right = playerX + PLAYER_HALF_WIDTH;
+
+        int nextRow = static_cast<int>(floor(nextY / cell_size));
+
+        int leftCol = static_cast<int>(floor(left / cell_size));
+        int middleCol = static_cast<int>(floor(middle / cell_size));
+        int rightCol = static_cast<int>(floor(right / cell_size));
+
+        if (isSolid(lvl, nextRow, leftCol) ||
+            isSolid(lvl, nextRow, middleCol) ||
+            isSolid(lvl, nextRow, rightCol))
+        {
+            // Put the player's feet exactly on top of the block.
+            playerY = static_cast<float>(nextRow * cell_size);
+            velocityY = 0;
+            onGround = true;
+        }
+        else
+        {
+            playerY = nextY;
+            onGround = false;
+        }
+    }
+    else
+    {
+        // Check the player's head while jumping upward.
+        float nextTop = nextY - playerHeight;
+
+        int headRow = static_cast<int>(floor(nextTop / cell_size));
+        int leftCol = static_cast<int>(
+            floor((playerX - PLAYER_HALF_WIDTH) / cell_size)
+        );
+        int middleCol = static_cast<int>(floor(playerX / cell_size));
+        int rightCol = static_cast<int>(
+            floor((playerX + PLAYER_HALF_WIDTH) / cell_size)
+        );
+
+        if (isSolid(lvl, headRow, leftCol) ||
+            isSolid(lvl, headRow, middleCol) ||
+            isSolid(lvl, headRow, rightCol))
+        {
+            // Stop the player just below the block.
+            playerY = static_cast<float>((headRow + 1) * cell_size)
+                      + playerHeight;
+            velocityY = 0;
+        }
+        else
+        {
+            playerY = nextY;
+        }
+
+        onGround = false;
+    }
+
+    if (!onGround)
+    {
+        velocityY += gravity;
+
+        if (velocityY > terminalVelocity)
+            velocityY = terminalVelocity;
+    }
+}
 
 int main()
-{	
-	// cout << "here";
+{
+    RenderWindow window(
+        VideoMode(screen_x, screen_y),
+        "VICE: Project Doom Game",
+        Style::Titlebar | Style::Close
+    );
 
-	RenderWindow window(VideoMode(screen_x, screen_y), "VICE: Project Doom Game", Style::Resize);
-	window.setVerticalSyncEnabled(true);
-	window.setFramerateLimit(60);
+    window.setVerticalSyncEnabled(true);
+    window.setFramerateLimit(60);
 
-	//level specifics
-	const int cell_size = 64;
-	const int height = 14;
-	const int width = 18;
-	char** lvl;
+    // ---------------- LEVEL MAP ----------------
 
-	//level and background textures and sprites
-	Texture bgTex;
-	Sprite bgSprite;
-	Texture blockTexture;
-	Sprite blockSprite;
+    char** lvl = new char*[height];
 
-	
+    for (int i = 0; i < height; i++)
+    {
+        lvl[i] = new char[width];
 
-	bgTex.loadFromFile("Data/bg.png");
-	bgSprite.setTexture(bgTex);
-	bgSprite.setPosition(0,0);
+        // Every cell must be initialized.
+        for (int j = 0; j < width; j++)
+        {
+            lvl[i][j] = '.';
+        }
+    }
 
-	blockTexture.loadFromFile("Data/block1.png");
-	blockSprite.setTexture(blockTexture);
+    // Temporary floor for testing player movement.
+    // Later, this map will be replaced by the actual Level 1 layout.
+    for (int j = 0; j < width; j++)
+    {
+        lvl[13][j] = '#';
+    }
 
-	//Music initialisation
-	Music lvlMusic;
+    // ---------------- BACKGROUND ----------------
 
-	lvlMusic.openFromFile("Data/mus.ogg");
-	lvlMusic.setVolume(50);
-	lvlMusic.play();
-	lvlMusic.setLoop(true);
+    Texture bgTex;
+    Sprite bgSprite;
 
-	//player data
-	float player_x = 60;
-	float player_y = 60;
+    if (!bgTex.loadFromFile("Data/bg.png"))
+    {
+        cout << "Error: Could not load Data/bg.png" << endl;
 
-	const float gravity = 1;
+        for (int i = 0; i < height; i++)
+            delete[] lvl[i];
 
-	Texture PlayerTexture;
-	PlayerTexture.loadFromFile("./Data/mainCharacter.png");
+        delete[] lvl;
+        return 1;
+    }
 
-	Sprite PlayerSprite1;
-	Sprite PlayerSprite2; 
-	Sprite PlayerSprite3;
+    bgSprite.setTexture(bgTex);
+    bgSprite.setPosition(0, 0);
+
+    // Fit the background to the complete screen.
+    Vector2u bgSize = bgTex.getSize();
+
+    if (bgSize.x > 0 && bgSize.y > 0)
+    {
+        bgSprite.setScale(
+            static_cast<float>(screen_x) / bgSize.x,
+            static_cast<float>(screen_y) / bgSize.y
+        );
+    }
+
+    // ---------------- BLOCK ----------------
+
+    Texture blockTexture;
+    Sprite blockSprite;
+
+    if (!blockTexture.loadFromFile("Data/block1.png"))
+    {
+        cout << "Error: Could not load Data/block1.png" << endl;
+
+        for (int i = 0; i < height; i++)
+            delete[] lvl[i];
+
+        delete[] lvl;
+        return 1;
+    }
+
+    blockSprite.setTexture(blockTexture);
+
+    Vector2u blockSize = blockTexture.getSize();
+
+    if (blockSize.x > 0 && blockSize.y > 0)
+    {
+        blockSprite.setScale(
+            static_cast<float>(cell_size) / blockSize.x,
+            static_cast<float>(cell_size) / blockSize.y
+        );
+    }
+
+    // ---------------- MUSIC ----------------
+
+    Music lvlMusic;
+
+    if (lvlMusic.openFromFile("Data/mus.ogg"))
+    {
+        lvlMusic.setVolume(50);
+        lvlMusic.setLoop(true);
+        lvlMusic.play();
+    }
+    else
+    {
+        cout << "Warning: Could not load Data/mus.ogg" << endl;
+    }
+
+    // ---------------- PLAYER TEXTURE ----------------
+
+    Texture PlayerTexture;
+
+    if (!PlayerTexture.loadFromFile("Data/mainCharacter.png"))
+    {
+        cout << "Error: Could not load Data/mainCharacter.png" << endl;
+
+        lvlMusic.stop();
+
+        for (int i = 0; i < height; i++)
+            delete[] lvl[i];
+
+        delete[] lvl;
+        return 1;
+    }
+
+    Sprite PlayerSprite1;
+    Sprite PlayerSprite2;
+    Sprite PlayerSprite3;
     Sprite PlayerSprite4;
-	Sprite PlayerSprite5;
-	Sprite PlayerSprite6;
-	Sprite PlayerSprite7;
-	
+    Sprite PlayerSprite5;
+    Sprite PlayerSprite6;
+    Sprite PlayerSprite7;
 
-	
-	bool onGround = false;
+    PlayerSprite1.setTexture(PlayerTexture);
+    PlayerSprite1.setTextureRect(IntRect(16, 10, 15, 33));
+    PlayerSprite1.setOrigin(8, 33);
 
-	float offset_y = 0;
-	float velocityY = 0;
+    PlayerSprite2.setTexture(PlayerTexture);
+    PlayerSprite2.setTextureRect(IntRect(50, 13, 23, 30));
+    PlayerSprite2.setOrigin(12, 30);
 
-	float terminal_Velocity = 20;
+    PlayerSprite3.setTexture(PlayerTexture);
+    PlayerSprite3.setTextureRect(IntRect(89, 12, 13, 31));
+    PlayerSprite3.setOrigin(7, 31);
 
-	int PlayerHeight = 104;
-	int PlayerWidth = 66;
+    PlayerSprite4.setTexture(PlayerTexture);
+    PlayerSprite4.setTextureRect(IntRect(114, 13, 23, 30));
+    PlayerSprite4.setOrigin(12, 30);
 
-	PlayerSprite1.setTexture(PlayerTexture);
-	 PlayerSprite1.setTextureRect(IntRect(16, 10, 15, 33));
-	 PlayerSprite1.setOrigin(8,33);
+    PlayerSprite5.setTexture(PlayerTexture);
+    PlayerSprite5.setTextureRect(IntRect(89, 12, 13, 31));
+    PlayerSprite5.setOrigin(7, 31);
 
-    
-	PlayerSprite2.setTexture(PlayerTexture);
-    PlayerSprite2.setTextureRect(IntRect(50,13, 23, 30));
-	PlayerSprite2.setOrigin(12, 30);
-	
-	PlayerSprite3.setTexture(PlayerTexture);
-    PlayerSprite3.setTextureRect(IntRect(89,12, 13, 31));
-	 PlayerSprite3.setOrigin(7, 31);
+    PlayerSprite6.setTexture(PlayerTexture);
+    PlayerSprite6.setTextureRect(IntRect(179, 9, 17, 34));
+    PlayerSprite6.setOrigin(9, 34);
 
-	 PlayerSprite4.setTexture(PlayerTexture);
-    PlayerSprite4.setTextureRect(IntRect(114,13, 23, 30));
-	 PlayerSprite4.setOrigin(12, 30);
+    PlayerSprite7.setTexture(PlayerTexture);
+    PlayerSprite7.setTextureRect(IntRect(209, 21, 18, 22));
+    PlayerSprite7.setOrigin(9, 22);
 
-	 PlayerSprite5.setTexture(PlayerTexture);
-    PlayerSprite5.setTextureRect(IntRect(89,12, 13, 31));
-	 PlayerSprite5.setOrigin(7, 31);
+    // ---------------- PLAYER VARIABLES ----------------
 
-	 PlayerSprite6.setTexture(PlayerTexture);
-    PlayerSprite6.setTextureRect(IntRect(179,9, 17, 34));
-	 PlayerSprite6.setOrigin(9, 34);
+    float player_x = 100.0f;
+    float player_y = 13.0f * cell_size; // Feet are on top of row 13.
 
-	 PlayerSprite7.setTexture(PlayerTexture);
-    PlayerSprite7.setTextureRect(IntRect(209,21, 18, 22));
-	 PlayerSprite7.setOrigin(9, 22);	
+    const float gravity = 0.8f;
+    float velocityY = 0.0f;
+    const float terminalVelocity = 18.0f;
+    const float jumpStrength = 16.0f;
+    const float moveSpeed = 4.0f;
 
-	// PlayerSprite3.setScale(3,3);
-    // PlayerSprite3.setPosition(100, 700);
-	
-	//Checking variables 
-	// float x = 400, y = 450;   // position of the feet
-    float speedY = 0;
-    int facing = 1;           // 1 = right, -1 = left
-    int current = 1;          // which sprite to draw
-    int step = 0;             // used for running
+    bool onGround = true;
     bool jumping = false;
     bool sitting = false;
 
+    int facing = 1;       // 1 = right, -1 = left
+    int current = 1;      // Current player sprite
+    int step = 0;
 
-	//creating level array
-	lvl = new char* [height];
-	for (int i = 0; i < height; i += 1)
-	{
-		lvl[i] = new char[width];
-	}
+    Clock animationClock;
 
-	for (int j = 0; j < width; j += 1)
-	{
-		lvl[13][j] = '#';
-	}
+    // ---------------- GAME LOOP ----------------
 
-	int jump = 0;
+    Event event;
 
-	Event event;
-
-	//main loop
-	while (window.isOpen())
-	{
-
-		 while (window.pollEvent(event))
+    while (window.isOpen())
+    {
+        while (window.pollEvent(event))
         {
             if (event.type == Event::Closed)
                 window.close();
 
             if (event.type == Event::KeyPressed)
             {
-				if(event.key.code == Keyboard::Escape){
-					window.close();
-				}
+                if (event.key.code == Keyboard::Escape)
+                    window.close();
 
-                if (event.key.code == Keyboard::Right ||
-                    event.key.code == Keyboard::Left)
+                // Jump only when standing on a platform.
+                if (event.key.code == Keyboard::Up &&
+                    onGround && !sitting)
                 {
-                    if (event.key.code == Keyboard::Right)
-                        facing = 1;
-                    else
-                        facing = -1;          // flip
-
-                    if (!sitting)
-                    {
-                        player_x += 10 * facing;
-                        step++;
-                        if (!jumping)
-                            current = 2 + (step / 3) % 4;   // 2,3,4,5
-                    }
-                }
-
-                if (event.key.code == Keyboard::Up && !jumping && !sitting)
-                {
+                    velocityY = -jumpStrength;
+                    onGround = false;
                     jumping = true;
-                    speedY = -15;
                     current = 6;
                 }
+            }
+        }
 
-                if (event.key.code == Keyboard::Down && !jumping)
+        // ---------------- INPUT ----------------
+
+        bool moving = false;
+
+        sitting = Keyboard::isKeyPressed(Keyboard::Down) && onGround;
+
+        if (Keyboard::isKeyPressed(Keyboard::Right) && !sitting)
+        {
+            facing = 1;
+            moving = true;
+        }
+        else if (Keyboard::isKeyPressed(Keyboard::Left) && !sitting)
+        {
+            facing = -1;
+            moving = true;
+        }
+
+        // ---------------- HORIZONTAL MOVEMENT ----------------
+
+        if (moving)
+        {
+            float nextX = player_x + moveSpeed * facing;
+
+            float currentHeight = sitting ? CROUCH_HEIGHT : PLAYER_HEIGHT;
+
+            if (!touchesSolidHorizontally(
+                    lvl, nextX, player_y, currentHeight))
+            {
+                player_x = nextX;
+            }
+
+            if (onGround && !sitting)
+            {
+                if (animationClock.getElapsedTime().asMilliseconds() > 100)
                 {
-                    sitting = true;
-                    current = 7;
+                    step++;
+                    current = 2 + (step / 2) % 4;
+                    animationClock.restart();
                 }
             }
-
-            if (event.type == Event::KeyReleased)
-            {
-                if (event.key.code == Keyboard::Down)
-                    sitting = false;
-
-                if (!jumping && !sitting)
-                    current = 1;              // stand again
-            }
         }
-        // jump up and fall down
-        if (jumping)
+
+        // Keep the player inside the current screen for now.
+        // Flip-screen transitions will replace this boundary behaviour later.
+        if (player_x < PLAYER_HALF_WIDTH)
+            player_x = PLAYER_HALF_WIDTH;
+
+        if (player_x > screen_x - PLAYER_HALF_WIDTH)
+            player_x = screen_x - PLAYER_HALF_WIDTH;
+
+        // ---------------- VERTICAL MOVEMENT ----------------
+
+        float currentHeight = sitting ? CROUCH_HEIGHT : PLAYER_HEIGHT;
+
+        player_gravity(
+            lvl,
+            player_y,
+            velocityY,
+            onGround,
+            gravity,
+            terminalVelocity,
+            player_x,
+            currentHeight
+        );
+
+        jumping = !onGround;
+
+        // ---------------- ANIMATION STATE ----------------
+
+        if (sitting)
         {
-            if(facing == 1){
-               player_y += speedY;
-               player_x+=2;
-            }
-             if(facing == -1){
-               player_y += speedY;
-               player_x-=2;
-            }
-           
-            speedY += 1;          // gravity
-            if (player_y >= 820)
-            {
-                onGround = true;
-                jumping = false;
-                current = 1;
-            }
+            current = 7;
+        }
+        else if (jumping)
+        {
+            current = 6;
+        }
+        else if (!moving)
+        {
+            current = 1;
         }
 
+        // ---------------- DRAW ----------------
 
-		window.clear();
-		
-		display_level(window, lvl, bgTex, bgSprite, blockTexture, blockSprite, height, width, cell_size);
-		 player_gravity(lvl,offset_y,velocityY,onGround,gravity,terminal_Velocity, player_x, player_y, cell_size, PlayerHeight, PlayerWidth);
-		
-		 Vector2f position(player_x, player_y);
-		
-	    PlayerSprite1.setPosition(player_x, player_y);
-		Vector2f scale(3.f * facing, 3.f);
-		
-		PlayerSprite1.setPosition(position);  PlayerSprite1.setScale(scale);
-        PlayerSprite2.setPosition(position);  PlayerSprite2.setScale(scale);
-        PlayerSprite3.setPosition(position);  PlayerSprite3.setScale(scale);
-        PlayerSprite4.setPosition(position);  PlayerSprite4.setScale(scale);
-        PlayerSprite5.setPosition(position);  PlayerSprite5.setScale(scale);
-        PlayerSprite6.setPosition(position);   PlayerSprite6.setScale(scale);
-        PlayerSprite7.setPosition(position);  PlayerSprite7.setScale(scale);
+        window.clear();
 
-		if (current == 1) window.draw(PlayerSprite1);
+        display_level(window, lvl, bgSprite, blockSprite);
+
+        Vector2f position(player_x, player_y);
+        Vector2f scale(3.0f * facing, 3.0f);
+
+        PlayerSprite1.setPosition(position);
+        PlayerSprite1.setScale(scale);
+
+        PlayerSprite2.setPosition(position);
+        PlayerSprite2.setScale(scale);
+
+        PlayerSprite3.setPosition(position);
+        PlayerSprite3.setScale(scale);
+
+        PlayerSprite4.setPosition(position);
+        PlayerSprite4.setScale(scale);
+
+        PlayerSprite5.setPosition(position);
+        PlayerSprite5.setScale(scale);
+
+        PlayerSprite6.setPosition(position);
+        PlayerSprite6.setScale(scale);
+
+        PlayerSprite7.setPosition(position);
+        PlayerSprite7.setScale(scale);
+
+        if (current == 1) window.draw(PlayerSprite1);
         if (current == 2) window.draw(PlayerSprite2);
         if (current == 3) window.draw(PlayerSprite3);
         if (current == 4) window.draw(PlayerSprite4);
@@ -292,16 +486,19 @@ int main()
         if (current == 6) window.draw(PlayerSprite6);
         if (current == 7) window.draw(PlayerSprite7);
 
-		window.display();
+        window.display();
+    }
 
-	}
-	//stopping music and deleting level array
-	lvlMusic.stop();
-	for (int i = 0; i < height; i++)
-	{
-		delete[] lvl[i];
-	}
-	delete[] lvl;
+    // ---------------- CLEANUP ----------------
 
-	return 0;
+    lvlMusic.stop();
+
+    for (int i = 0; i < height; i++)
+    {
+        delete[] lvl[i];
+    }
+
+    delete[] lvl;
+
+    return 0;
 }
