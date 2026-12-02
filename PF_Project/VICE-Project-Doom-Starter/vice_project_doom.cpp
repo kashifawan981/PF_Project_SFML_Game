@@ -21,6 +21,264 @@ const float PLAYER_HALF_WIDTH = 18.0f;
 const float PLAYER_HEIGHT = 90.0f;
 const float CROUCH_HEIGHT = 60.0f;
 
+// ---------------- LEVEL DATA ----------------
+// Every level has its own background picture, its own number of screens and its
+// own maps. '#' = solid block, '.' = empty. A screen is 14 rows x 18 columns.
+// To add level 3: draw level3Maps below, then fill in the "case 3" lines in
+// roomCount(), backgroundFile() and loadRoom().
+
+// LEVEL 1 (5 screens)
+const char level1Maps[6][height][width + 1] =
+{
+    // ---- Screen 1 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "...........#######",
+        "############.....",
+        "..................",
+    },
+    // ---- Screen 2 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "##............####",
+        ".....#############",
+        "...####...........",
+    },
+    // ---- Screen 3 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "###########....###",
+        ".............###..",
+        "..................",
+    },
+    // ---- Screen 4 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "###########....###",
+        ".............####.",
+        "..................",
+    },
+    // ---- Screen 5 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        ".......####.......",
+        ".....#.......#####",
+        "#####.............",
+    },
+    //----Screen 6-------
+     {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "......$###########",
+        "......$...........",
+        "####..$...........",
+    },
+};
+
+// LEVEL 2 (5 screens)
+const char level2Maps[5][height][width + 1] =
+{
+    // ---- Screen 1 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "##################",
+        "..................",
+    },
+    // ---- Screen 2 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "...#######....####",
+        "..................",
+        ".#########........",
+        "..................",
+    },
+    // ---- Screen 3 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "...............###",
+        "....###...........",
+        "##................",
+        "....#######.......",
+        "...............###",
+        "..................",
+    },
+    // ---- Screen 4 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        ".....########.....",
+        "##................",
+        "..................",
+        "...##.....#####...",
+        "..................",
+        "###.............##",
+        "..................",
+    },
+    // ---- Screen 5 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "......##########..",
+        "###...............",
+        "..................",
+        "..................",
+        "#######...........",
+        ".........#########",
+    },
+};
+
+    
+// How many screens a level has.
+int roomCount(int level)
+{
+    switch (level)
+    {
+        case 1: return 6;
+        case 2: return 5;
+        // case 3: return ...;
+    }
+    return 1;
+}
+
+// Background picture of a level.
+const char* backgroundFile(int level)
+{
+    switch (level)
+    {
+        case 1: return "Data/level_1_final.png";
+        case 2: return "Data/level_2.jpg";          // <- put your level 2 file name here
+        case 3: return "Data/level_3.jpg";
+    }
+    return "";
+}
+
+// Width (in picture pixels) of one screen slice of the background.
+// Level 1 keeps your original 314 px. Other levels split the picture evenly.
+int roomWidth(int level, int imageWidth)
+{
+    if (level == 1)
+        return 314;
+
+    return imageWidth / roomCount(level);
+}
+
+// Copies the map of one screen of one level into the live level array (lvl).
+void loadRoom(char** lvl, int level, int room)
+{
+    for (int i = 0; i < height; i++)
+    {
+        for (int j = 0; j < width; j++)
+        {
+            switch (level)
+            {
+                case 1: lvl[i][j] = level1Maps[room][i][j]; break;
+                case 2: lvl[i][j] = level2Maps[room][i][j]; break;
+                // case 3: lvl[i][j] = level3Maps[room][i][j]; break;
+                default: lvl[i][j] = '.'; break;
+            }
+        }
+    }
+}
+
+
+
 bool isSolid(char** lvl, int row, int col)
 {
     // Outside the map is treated as empty here.
@@ -32,7 +290,7 @@ bool isSolid(char** lvl, int row, int col)
 }
 
 void display_level(RenderWindow& window, char** lvl,
-                   Sprite& bgSprite, Sprite& blockSprite)
+                   Sprite& bgSprite, Sprite& blockSprite, Sprite& ladderSprite)
 {
     window.draw(bgSprite);
 
@@ -47,6 +305,14 @@ void display_level(RenderWindow& window, char** lvl,
                     static_cast<float>(i * cell_size)
                 );
                 window.draw(blockSprite);
+            }
+               if (lvl[i][j] == '$')
+            {
+                blockSprite.setPosition(
+                    static_cast<float>(j * cell_size),
+                    static_cast<float>(i * cell_size)
+                );
+                window.draw(ladderSprite);
             }
         }
     }
@@ -83,7 +349,9 @@ bool touchesSolidHorizontally(char** lvl, float nextX,
     return false;
 }
 
-void player_gravity(char** lvl, float& playerY, float& velocityY,
+  // Player Gravity for ground 
+
+  void player_gravity(char** lvl, float& playerY, float& velocityY,
                     bool& onGround, float gravity,
                     float terminalVelocity, float playerX,
                     float playerHeight)
@@ -158,9 +426,67 @@ void player_gravity(char** lvl, float& playerY, float& velocityY,
     }
 }
 
+
+  // Finds the first solid block below the given x position, so the player
+// starts standing on it (works for every level).
+float findStartY(char** lvl, float x)
+{
+    int col = static_cast<int>(x / cell_size);
+    int row = 0;
+
+    while (row < height - 1 && !isSolid(lvl, row, col))
+        row++;
+
+    return static_cast<float>(row * cell_size);
+}
+
+// Loads the background and the first screen of a level.
+bool loadLevel(int level, char** lvl, Texture& bgTex, Sprite& bgSprite,
+               int& currentRoom, int& roomSize, int& roomW, int& imgH,
+               float& scale)
+{
+    // Load background
+    if (!bgTex.loadFromFile(backgroundFile(level)))
+        return false;
+
+    bgTex.setSmooth(false);
+
+    // Get room information
+    roomSize = roomCount(level);
+    roomW = roomWidth(level, bgTex.getSize().x);
+    imgH = bgTex.getSize().y;
+    currentRoom = 0;
+
+    // Set background texture
+    bgSprite.setTexture(bgTex);
+
+    // Display only the current room
+    bgSprite.setTextureRect(
+        IntRect(0, 0, roomW, imgH)
+    );
+
+    // Scale to window dimensions
+    float scaleX = static_cast<float>(screen_x) / roomW;
+    float scaleY = static_cast<float>(screen_y) / imgH;
+
+    bgSprite.setScale(scaleX, scaleY);
+
+    // Start from top-left corner
+    bgSprite.setPosition(0.f, 0.f);
+
+    scale = scaleX;
+
+    // Load map
+    loadRoom(lvl, level, currentRoom);
+
+    return true;
+}
+
+  
+
 int main()
 {
-    RenderWindow window(
+    RenderWindow window(    
         VideoMode(screen_x, screen_y),
         "VICE: Project Doom Game",
         Style::Titlebar | Style::Close
@@ -169,75 +495,32 @@ int main()
     window.setVerticalSyncEnabled(true);
     window.setFramerateLimit(60);
 
-    // ---------------- LEVEL MAP ----------------
+  
+    // ---------------- LEVEL MAP + BACKGROUND ----------------
 
-   // --- LEVEL MAP ----------
+    char** lvl = new char*[height];
 
-char** lvl = new char*[height];
+    for (int i = 0; i < height; i++)
+        lvl[i] = new char[width];
 
-char levelMap[14][19] =
-{
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    ".........########.",
-    "###########...####"
-};
+    int currentLevel = 1;        // 1, 2, 3 ...
+    int currentRoom = 0;
+    int roomSize = 1;            // screens in this level (set by loadLevel)
+    int roomW = 1;               // width of one screen slice of the picture
+    int imgH = 1;                // height of the picture
+    float scale = 1.f;
 
-for (int i = 0; i < height; i++)
-{
-    lvl[i] = new char[width];
+    Texture bgTex;
+    Sprite bgSprite;
 
-    for (int j = 0; j < width; j++)
+    if (!loadLevel(currentLevel, lvl, bgTex, bgSprite,
+                   currentRoom, roomSize, roomW, imgH, scale))
     {
-        lvl[i][j] = levelMap[i][j];
+        cout << "Error: Could not load " << backgroundFile(currentLevel) << endl;
+        for (int i = 0; i < height; i++) delete[] lvl[i];
+        delete[] lvl;
+        return 1;
     }
-}
-
-    // ---------------- BACKGROUND setup----------------
-
-   Texture bgTex;
-if (!bgTex.loadFromFile("Data/level1_2048x211.png"))
-{
-    cout << "Error: Could not load Data/level_1_bg.png" << endl;
-    for (int i = 0; i < height; i++) delete[] lvl[i];
-    delete[] lvl;
-    return 1;
-}
-
-// Store your 3 room slices
-  int roomSize = 5;
-IntRect roomRects[roomSize] = {
-    IntRect(0,    0, 314, 211),
-    IntRect(314,  0, 314, 211),
-    IntRect(628,  0, 314, 211),
-    IntRect(942,  0, 314, 211),
-    IntRect(1400, 0, 314, 211)
-};
-
-int currentRoom = 0;
-bgTex.setSmooth(false);
-Sprite bgSprite(bgTex, roomRects[currentRoom]);
- bgTex.setSmooth(false);
-
-float scale = min(
-    static_cast<float>(screen_x) / 314.f,
-    static_cast<float>(screen_y) / 211.f
-);
-
-bgSprite.setScale(scale, scale);
-
-bgSprite.setPosition(0.f, 0.f);
-
 
     // ---------------- BLOCK ----------------
 
@@ -267,6 +550,18 @@ bgSprite.setPosition(0.f, 0.f);
         );
     }
 
+    // ---------------- Ladder ----------------
+
+    Texture ladderTexture;
+    Sprite ladderSprite;
+
+    if (!ladderTexture.loadFromFile("Data/ladder_sprite.png"))
+    {
+        cout << "Error: Could not load Data/ladder_sprite.png" << endl;
+    }
+
+    ladderSprite.setTexture(ladderTexture);
+
     // ---------------- MUSIC ----------------
 
     Music lvlMusic;
@@ -281,6 +576,7 @@ bgSprite.setPosition(0.f, 0.f);
     {
         cout << "Warning: Could not load Data/mus.ogg" << endl;
     }
+
 
     // ---------------- PLAYER TEXTURE ----------------
 
@@ -338,8 +634,8 @@ bgSprite.setPosition(0.f, 0.f);
     // ---------------- PLAYER VARIABLES ----------------
 
     float player_x = 100.0f;
-    float player_y = 13.0f * cell_size; // Feet are on top of row 13.
-
+   // float player_y = 13.0f * cell_size; // Feet are on top of row 13.
+    float player_y = findStartY(lvl, player_x) - 4.0f; // feet on the first platform
     const float gravity = 0.8f;
     float velocityY = 0.0f;
     const float terminalVelocity = 18.0f;
@@ -470,13 +766,14 @@ bgSprite.setPosition(0.f, 0.f);
             current = 1;
         }
 
-     // Player reaches RIGHT edge -> Instant switch to next screen
+        // Player reaches RIGHT edge -> Instant switch to next screen
 if (player_x + PLAYER_HALF_WIDTH >= screen_x)
 {
-    if (currentRoom < roomSize)
+    if (currentRoom < roomSize - 1)
     {
         currentRoom++;
-        bgSprite.setTextureRect(roomRects[currentRoom]);
+        bgSprite.setTextureRect(IntRect(currentRoom * roomW, 0, roomW, imgH));
+        loadRoom(lvl, currentLevel, currentRoom);
         player_x = PLAYER_HALF_WIDTH + 5.f; // Appear immediately on the left side of the new screen
     }
     else
@@ -484,13 +781,15 @@ if (player_x + PLAYER_HALF_WIDTH >= screen_x)
         player_x = screen_x - PLAYER_HALF_WIDTH; // Stop at the end of Room 3
     }
 }
+
 // Player reaches LEFT edge -> Instant switch to previous screen
 else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
 {
     if (currentRoom > 0)
     {
         currentRoom--;
-        bgSprite.setTextureRect(roomRects[currentRoom]);
+        bgSprite.setTextureRect(IntRect(currentRoom * roomW, 0, roomW, imgH));
+        loadRoom(lvl, currentLevel, currentRoom);
         player_x = screen_x - PLAYER_HALF_WIDTH - 5.f; // Appear immediately on the right side
     }
     else
@@ -503,7 +802,7 @@ else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
 
         window.clear();
 
-        display_level(window, lvl, bgSprite , blockSprite);
+        display_level(window, lvl, bgSprite , blockSprite, ladderSprite);
 
         Vector2f position(player_x, player_y);
         Vector2f scale(3.0f * facing, 3.0f);
