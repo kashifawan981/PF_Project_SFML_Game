@@ -34,7 +34,6 @@ bool isSolid(char** lvl, int row, int col)
 void display_level(RenderWindow& window, char** lvl,
                    Sprite& bgSprite, Sprite& blockSprite)
 {
-    // Background stays fixed for this screen.
     window.draw(bgSprite);
 
     for (int i = 0; i < height; i++)
@@ -52,6 +51,7 @@ void display_level(RenderWindow& window, char** lvl,
         }
     }
 }
+
 
 bool touchesSolidHorizontally(char** lvl, float nextX,
                               float playerY, float playerHeight)
@@ -171,62 +171,80 @@ int main()
 
     // ---------------- LEVEL MAP ----------------
 
-    char** lvl = new char*[height];
+   // --- LEVEL MAP ----------
 
-    for (int i = 0; i < height; i++)
-    {
-        lvl[i] = new char[width];
+char** lvl = new char*[height];
 
-        // Every cell must be initialized.
-        for (int j = 0; j < width; j++)
-        {
-            lvl[i][j] = '.';
-        }
-    }
+char levelMap[14][19] =
+{
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    ".........########.",
+    "###########...####"
+};
 
-    // Temporary floor for testing player movement.
-    // Later, this map will be replaced by the actual Level 1 layout.
+for (int i = 0; i < height; i++)
+{
+    lvl[i] = new char[width];
+
     for (int j = 0; j < width; j++)
     {
-        lvl[13][j] = '#';
+        lvl[i][j] = levelMap[i][j];
     }
+}
 
-    // ---------------- BACKGROUND ----------------
+    // ---------------- BACKGROUND setup----------------
 
-    Texture bgTex;
-    Sprite bgSprite;
+   Texture bgTex;
+if (!bgTex.loadFromFile("Data/level1_2048x211.png"))
+{
+    cout << "Error: Could not load Data/level_1_bg.png" << endl;
+    for (int i = 0; i < height; i++) delete[] lvl[i];
+    delete[] lvl;
+    return 1;
+}
 
-    if (!bgTex.loadFromFile("Data/bg.png"))
-    {
-        cout << "Error: Could not load Data/bg.png" << endl;
+// Store your 3 room slices
+  int roomSize = 5;
+IntRect roomRects[roomSize] = {
+    IntRect(0,    0, 314, 211),
+    IntRect(314,  0, 314, 211),
+    IntRect(628,  0, 314, 211),
+    IntRect(942,  0, 314, 211),
+    IntRect(1400, 0, 314, 211)
+};
 
-        for (int i = 0; i < height; i++)
-            delete[] lvl[i];
+int currentRoom = 0;
+bgTex.setSmooth(false);
+Sprite bgSprite(bgTex, roomRects[currentRoom]);
+ bgTex.setSmooth(false);
 
-        delete[] lvl;
-        return 1;
-    }
+float scale = min(
+    static_cast<float>(screen_x) / 314.f,
+    static_cast<float>(screen_y) / 211.f
+);
 
-    bgSprite.setTexture(bgTex);
-    bgSprite.setPosition(0, 0);
+bgSprite.setScale(scale, scale);
 
-    // Fit the background to the complete screen.
-    Vector2u bgSize = bgTex.getSize();
+bgSprite.setPosition(0.f, 0.f);
 
-    if (bgSize.x > 0 && bgSize.y > 0)
-    {
-        bgSprite.setScale(
-            static_cast<float>(screen_x) / bgSize.x,
-            static_cast<float>(screen_y) / bgSize.y
-        );
-    }
 
     // ---------------- BLOCK ----------------
 
     Texture blockTexture;
     Sprite blockSprite;
 
-    if (!blockTexture.loadFromFile("Data/block1.png"))
+    if (!blockTexture.loadFromFile("Data/block2.jpg"))
     {
         cout << "Error: Could not load Data/block1.png" << endl;
 
@@ -341,9 +359,10 @@ int main()
     // ---------------- GAME LOOP ----------------
 
     Event event;
-
+    sf::Clock clock;
     while (window.isOpen())
-    {
+    {  
+        float dt = clock.restart().asSeconds();
         while (window.pollEvent(event))
         {
             if (event.type == Event::Closed)
@@ -365,8 +384,11 @@ int main()
                 }
             }
         }
-
-        // ---------------- INPUT ----------------
+       if (player_y - PLAYER_HALF_WIDTH > screen_y){
+         window.close();   //outside gravity end
+       }
+        
+      // ---------------- INPUT ----------------
 
         bool moving = false;
 
@@ -448,11 +470,40 @@ int main()
             current = 1;
         }
 
+     // Player reaches RIGHT edge -> Instant switch to next screen
+if (player_x + PLAYER_HALF_WIDTH >= screen_x)
+{
+    if (currentRoom < roomSize)
+    {
+        currentRoom++;
+        bgSprite.setTextureRect(roomRects[currentRoom]);
+        player_x = PLAYER_HALF_WIDTH + 5.f; // Appear immediately on the left side of the new screen
+    }
+    else
+    {
+        player_x = screen_x - PLAYER_HALF_WIDTH; // Stop at the end of Room 3
+    }
+}
+// Player reaches LEFT edge -> Instant switch to previous screen
+else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
+{
+    if (currentRoom > 0)
+    {
+        currentRoom--;
+        bgSprite.setTextureRect(roomRects[currentRoom]);
+        player_x = screen_x - PLAYER_HALF_WIDTH - 5.f; // Appear immediately on the right side
+    }
+    else
+    {
+        player_x = PLAYER_HALF_WIDTH; // Stop at the start of Room 1
+    }
+}
+
         // ---------------- DRAW ----------------
 
         window.clear();
 
-        display_level(window, lvl, bgSprite, blockSprite);
+        display_level(window, lvl, bgSprite , blockSprite);
 
         Vector2f position(player_x, player_y);
         Vector2f scale(3.0f * facing, 3.0f);
