@@ -60,8 +60,8 @@ const char level1Maps[6][height][width + 1] =
         "..................",
         "..................",
         "..................",
-        "##............####",
-        ".....#############",
+        "#..............###",
+        ".....#########....",
         "...####...........",
     },
     // ---- Screen 3 ----
@@ -77,8 +77,8 @@ const char level1Maps[6][height][width + 1] =
         "..................",
         "..................",
         "..................",
-        "###########....###",
-        ".............###..",
+        "##########.....###",
+        "............####..",
         "..................",
     },
     // ---- Screen 4 ----
@@ -94,9 +94,9 @@ const char level1Maps[6][height][width + 1] =
         "..................",
         "..................",
         "..................",
-        "###########....###",
-        ".............####.",
-        "..................",
+        "##......####...###",
+        "............#..###",
+        "...#######.......#",
     },
     // ---- Screen 5 ----
     {
@@ -111,9 +111,9 @@ const char level1Maps[6][height][width + 1] =
         "..................",
         "..................",
         "..................",
-        ".......####.......",
-        ".....#.......#####",
-        "#####.............",
+        ".....##.......####",
+        "..................",
+        "#####....####.....",
     },
     //----Screen 6-------
      {
@@ -128,10 +128,29 @@ const char level1Maps[6][height][width + 1] =
         "..................",
         "..................",
         "..................",
-        "......$###########",
-        "......$...........",
-        "####..$...........",
+        ".....$.###########",
+        ".....$............",
+        "####.$............",
     },
+};
+
+// LEVEL 1 BOSS SCREEN (black background, ladder hangs down from the top)
+const char level1Boss[height][width + 1] =
+{
+    "......$...........",
+    "......$...........",
+    "......$...........",
+    "......$...........",
+    "..................",
+    "#####....#..##....",
+    "...............###",
+    ".......#..##......",
+    "..................",
+    "#####.............",
+    "......#...........",
+    "..................",
+    "##################",
+    "..................",
 };
 
 // LEVEL 2 (5 screens)
@@ -260,12 +279,20 @@ int roomWidth(int level, int imageWidth)
 }
 
 // Copies the map of one screen of one level into the live level array (lvl).
-void loadRoom(char** lvl, int level, int room)
+// If boss is true, the boss screen map is loaded instead.
+void loadRoom(char** lvl, int level, int room, bool boss = false)
 {
     for (int i = 0; i < height; i++)
     {
         for (int j = 0; j < width; j++)
         {
+            if (boss)
+            {
+                // For now every level uses the level 1 boss map.
+                lvl[i][j] = level1Boss[i][j];
+                continue;
+            }
+
             switch (level)
             {
                 case 1: lvl[i][j] = level1Maps[room][i][j]; break;
@@ -277,6 +304,30 @@ void loadRoom(char** lvl, int level, int room)
     }
 }
 
+ // ------------Ladder helper function-------
+bool isLadder(char** lvl, int row, int col)
+{
+    if (row < 0 || row >= height || col < 0 || col >= width) return false;
+    return lvl[row][col] == '$';
+}
+
+// Top cell of a ladder (a ladder cell with no ladder above it).
+bool ladderTop(char** lvl, int row, int col)
+{
+    return isLadder(lvl, row, col) && !isLadder(lvl, row - 1, col);
+}
+
+// Returns the ladder column the player overlaps, or -1 if none.
+// Checks body rows AND the cell just below the feet (so you can climb down from the top).
+int ladderColumn(char** lvl, float x, float feetY, float h)
+{
+    int col = (int)floor(x / cell_size);
+    int topRow = (int)floor((feetY - h) / cell_size);
+    int botRow = (int)floor((feetY + 2.0f) / cell_size);
+    for (int r = topRow; r <= botRow; r++)
+        if (isLadder(lvl, r, col)) return col;
+    return -1;
+}
 
 
 bool isSolid(char** lvl, int row, int col)
@@ -290,9 +341,12 @@ bool isSolid(char** lvl, int row, int col)
 }
 
 void display_level(RenderWindow& window, char** lvl,
-                   Sprite& bgSprite, Sprite& blockSprite, Sprite& ladderSprite)
+                   Sprite& bgSprite, Sprite& blockSprite, Sprite& ladderSprite,
+                   bool bossRoom)
 {
-    window.draw(bgSprite);
+    // In the boss room no background is drawn, so the black clear colour shows.
+    if (!bossRoom)
+        window.draw(bgSprite);
 
     for (int i = 0; i < height; i++)
     {
@@ -306,12 +360,9 @@ void display_level(RenderWindow& window, char** lvl,
                 );
                 window.draw(blockSprite);
             }
-               if (lvl[i][j] == '$')
+            if (lvl[i][j] == '$')
             {
-                blockSprite.setPosition(
-                    static_cast<float>(j * cell_size),
-                    static_cast<float>(i * cell_size)
-                );
+                ladderSprite.setPosition(float(j * cell_size), float(i * cell_size));
                 window.draw(ladderSprite);
             }
         }
@@ -373,7 +424,9 @@ bool touchesSolidHorizontally(char** lvl, float nextX,
 
         if (isSolid(lvl, nextRow, leftCol) ||
             isSolid(lvl, nextRow, middleCol) ||
-            isSolid(lvl, nextRow, rightCol))
+            isSolid(lvl, nextRow, rightCol) ||
+            (ladderTop(lvl, nextRow, middleCol) &&
+             playerY <= nextRow * cell_size))      // only land on a ladder top from above
         {
             // Put the player's feet exactly on top of the block.
             playerY = static_cast<float>(nextRow * cell_size);
@@ -562,6 +615,16 @@ int main()
 
     ladderSprite.setTexture(ladderTexture);
 
+    // Scale the ladder picture to exactly one cell
+    Vector2u ladderSize = ladderTexture.getSize();
+    if (ladderSize.x > 0 && ladderSize.y > 0)
+    {
+        ladderSprite.setScale(
+            static_cast<float>(cell_size) / ladderSize.x,
+            static_cast<float>(cell_size) / ladderSize.y
+        );
+    }
+
     // ---------------- MUSIC ----------------
 
     Music lvlMusic;
@@ -602,6 +665,8 @@ int main()
     Sprite PlayerSprite5;
     Sprite PlayerSprite6;
     Sprite PlayerSprite7;
+    Sprite PlayerSprite8;   // ladder climb frame 1
+    Sprite PlayerSprite9;   // ladder climb frame 2
 
     PlayerSprite1.setTexture(PlayerTexture);
     PlayerSprite1.setTextureRect(IntRect(16, 10, 15, 33));
@@ -631,6 +696,17 @@ int main()
     PlayerSprite7.setTextureRect(IntRect(209, 21, 18, 22));
     PlayerSprite7.setOrigin(9, 22);
 
+    // TODO: replace these two rectangles with your real ladder-climbing sprites.
+    // (They are placeholders, currently copies of the standing sprite.)
+    // Keep setOrigin(width / 2, height) so the feet stay at player_y.
+    PlayerSprite8.setTexture(PlayerTexture);
+    PlayerSprite8.setTextureRect(IntRect(11, 535, 16, 36));
+    PlayerSprite8.setOrigin(8, 33);
+
+    PlayerSprite9.setTexture(PlayerTexture);
+    PlayerSprite9.setTextureRect(IntRect(40, 535, 16, 36));
+    PlayerSprite9.setOrigin(8, 33);
+
     // ---------------- PLAYER VARIABLES ----------------
 
     float player_x = 100.0f;
@@ -645,6 +721,12 @@ int main()
     bool onGround = true;
     bool jumping = false;
     bool sitting = false;
+
+    // Ladder variables
+    bool onLadder = false;
+    const float climbSpeed = 3.0f;
+    bool bossRoom = false;     // true = the black "final boss" screen
+    int ladderLock = 0;   // frames during which the ladder can't be re-grabbed after a jump
 
     int facing = 1;       // 1 = right, -1 = left
     int current = 1;      // Current player sprite
@@ -669,18 +751,28 @@ int main()
                 if (event.key.code == Keyboard::Escape)
                     window.close();
 
-                // Jump only when standing on a platform.
-                if (event.key.code == Keyboard::Up &&
-                    onGround && !sitting)
-                {
-                    velocityY = -jumpStrength;
-                    onGround = false;
-                    jumping = true;
-                    current = 6;
-                }
+                // Jump from the ground: Up or Z
+        if ((event.key.code == Keyboard::Up || event.key.code == Keyboard::Z) &&
+         onGround && !sitting && !onLadder)
+        {
+          velocityY = -jumpStrength;
+          onGround = false;
+         jumping = true;
+         current = 6;
+        }
+            // Jump off a ladder: Z
+        else if (event.key.code == Keyboard::Z && onLadder)
+        {
+            onLadder = false;
+            velocityY = -jumpStrength;
+            onGround = false;
+            jumping = true;
+            current = 6;
+            ladderLock = 15;   // stops Up/Down from re-grabbing the ladder instantly
+        }
             }
         }
-       if (player_y - PLAYER_HALF_WIDTH > screen_y){
+       if (player_y - PLAYER_HALF_WIDTH > screen_y && !onLadder){
          window.close();   //outside gravity end
        }
         
@@ -688,7 +780,10 @@ int main()
 
         bool moving = false;
 
-        sitting = Keyboard::isKeyPressed(Keyboard::Down) && onGround;
+        int lc = ladderColumn(lvl, player_x, player_y, PLAYER_HEIGHT);
+
+        sitting = Keyboard::isKeyPressed(Keyboard::Down) && onGround
+                  && !onLadder && lc == -1;
 
         if (Keyboard::isKeyPressed(Keyboard::Right) && !sitting)
         {
@@ -701,9 +796,66 @@ int main()
             moving = true;
         }
 
+        // ---------------- LADDER: GRAB, CLIMB, RELEASE ----------------
+
+        // Is the player's body (just above the feet) inside a ladder cell?
+        bool bodyOnLadder = isLadder(
+            lvl,
+            (int)floor((player_y - 1.0f) / cell_size),
+            (int)floor(player_x / cell_size)
+        );
+
+        bool pressUp = Keyboard::isKeyPressed(Keyboard::Up);
+        bool pressDown = Keyboard::isKeyPressed(Keyboard::Down);
+        if (ladderLock > 0) ladderLock--;
+
+        // Down grabs from the top of a ladder; Up only grabs if the body is
+        // already on the ladder (so you can still jump from a ladder top).
+       if (!onLadder && lc != -1 && ladderLock == 0 &&
+            ((pressUp && bodyOnLadder) || pressDown))
+        {
+            onLadder = true;
+            onGround = false;
+            velocityY = 0;
+            player_x = lc * cell_size + cell_size / 2.0f;   // snap to ladder centre
+        }
+
+        if (onLadder)
+        {
+            if (lc == -1)
+            {
+                onLadder = false;                           // climbed past the end
+            }
+            else
+            {
+                if (pressUp)   player_y -= climbSpeed;
+                if (pressDown) player_y += climbSpeed;
+
+                if (pressUp || pressDown)
+                    current = 8 + (int(player_y) / 12) % 2; // ladder sprites
+                else
+                    current = 8;
+            }
+        }
+
+        // Went completely down the bottom of the ladder -> boss room
+        if (onLadder && !bossRoom && player_y > screen_y + 20.0f)
+        {
+            bossRoom = true;
+            loadRoom(lvl, currentLevel, 0, true);
+            player_y = 10.0f;      // appear at the top, still on the ladder
+        }
+        // Climbed back up out of the boss room -> previous screen
+        else if (onLadder && bossRoom && player_y < 0.0f)
+        {
+            bossRoom = false;
+            loadRoom(lvl, currentLevel, currentRoom, false);
+            player_y = screen_y + 10.0f;   // come back up from the bottom
+        }
+
         // ---------------- HORIZONTAL MOVEMENT ----------------
 
-        if (moving)
+        if (moving && !onLadder)
         {
             float nextX = player_x + moveSpeed * facing;
 
@@ -738,71 +890,90 @@ int main()
 
         float currentHeight = sitting ? CROUCH_HEIGHT : PLAYER_HEIGHT;
 
-        player_gravity(
-            lvl,
-            player_y,
-            velocityY,
-            onGround,
-            gravity,
-            terminalVelocity,
-            player_x,
-            currentHeight
-        );
+        if (!onLadder)
+        {
+            player_gravity(
+                lvl,
+                player_y,
+                velocityY,
+                onGround,
+                gravity,
+                terminalVelocity,
+                player_x,
+                currentHeight
+            );
+        }
 
-        jumping = !onGround;
+        jumping = !onGround && !onLadder;
 
         // ---------------- ANIMATION STATE ----------------
 
-        if (sitting)
+        if (!onLadder)
         {
-            current = 7;
-        }
-        else if (jumping)
-        {
-            current = 6;
-        }
-        else if (!moving)
-        {
-            current = 1;
+            if (sitting)
+            {
+                current = 7;
+            }
+            else if (jumping)
+            {
+                current = 6;
+            }
+            else if (!moving)
+            {
+                current = 1;
+            }
         }
 
-        // Player reaches RIGHT edge -> Instant switch to next screen
-if (player_x + PLAYER_HALF_WIDTH >= screen_x)
-{
-    if (currentRoom < roomSize - 1)
-    {
-        currentRoom++;
-        bgSprite.setTextureRect(IntRect(currentRoom * roomW, 0, roomW, imgH));
-        loadRoom(lvl, currentLevel, currentRoom);
-        player_x = PLAYER_HALF_WIDTH + 5.f; // Appear immediately on the left side of the new screen
-    }
-    else
-    {
-        player_x = screen_x - PLAYER_HALF_WIDTH; // Stop at the end of Room 3
-    }
-}
+        // Screen flipping is disabled inside the boss room
+        if (!bossRoom)
+        {
+            // Player reaches RIGHT edge -> Instant switch to next screen
+            if (player_x + PLAYER_HALF_WIDTH >= screen_x)
+            {
+                if (currentRoom < roomSize - 1)
+                {
+                    currentRoom++;
+                    bgSprite.setTextureRect(IntRect(currentRoom * roomW, 0, roomW, imgH));
+                    loadRoom(lvl, currentLevel, currentRoom);
+                    player_x = PLAYER_HALF_WIDTH + 5.f; // Appear immediately on the left side of the new screen
+                }
+                else
+                {
+                    player_x = screen_x - PLAYER_HALF_WIDTH; // Stop at the end of Room 3
+                }
+            }
 
-// Player reaches LEFT edge -> Instant switch to previous screen
-else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
-{
-    if (currentRoom > 0)
-    {
-        currentRoom--;
-        bgSprite.setTextureRect(IntRect(currentRoom * roomW, 0, roomW, imgH));
-        loadRoom(lvl, currentLevel, currentRoom);
-        player_x = screen_x - PLAYER_HALF_WIDTH - 5.f; // Appear immediately on the right side
-    }
-    else
-    {
-        player_x = PLAYER_HALF_WIDTH; // Stop at the start of Room 1
-    }
-}
+            // Player reaches LEFT edge -> Instant switch to previous screen
+            else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
+            {
+                if (currentRoom > 0)
+                {
+                    currentRoom--;
+                    bgSprite.setTextureRect(IntRect(currentRoom * roomW, 0, roomW, imgH));
+                    loadRoom(lvl, currentLevel, currentRoom);
+                    player_x = screen_x - PLAYER_HALF_WIDTH - 5.f; // Appear immediately on the right side
+                }
+                else
+                {
+                    player_x = PLAYER_HALF_WIDTH; // Stop at the start of Room 1
+                }
+            }
+        }
+               //Normal Screens flip; the boss room wraps
+        else
+        {
+            // Boss room: wrap around the same screen
+            if (player_x + PLAYER_HALF_WIDTH >= screen_x)
+                player_x = PLAYER_HALF_WIDTH + 5.f;
+            else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
+                player_x = screen_x - PLAYER_HALF_WIDTH - 5.f;
+        }
 
         // ---------------- DRAW ----------------
 
         window.clear();
 
-        display_level(window, lvl, bgSprite , blockSprite, ladderSprite);
+        display_level(window, lvl, bgSprite , blockSprite, ladderSprite, bossRoom);
 
         Vector2f position(player_x, player_y);
         Vector2f scale(3.0f * facing, 3.0f);
@@ -828,6 +999,12 @@ else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
         PlayerSprite7.setPosition(position);
         PlayerSprite7.setScale(scale);
 
+        PlayerSprite8.setPosition(position);
+        PlayerSprite8.setScale(scale);
+
+        PlayerSprite9.setPosition(position);
+        PlayerSprite9.setScale(scale);
+
         if (current == 1) window.draw(PlayerSprite1);
         if (current == 2) window.draw(PlayerSprite2);
         if (current == 3) window.draw(PlayerSprite3);
@@ -835,6 +1012,8 @@ else if (player_x - PLAYER_HALF_WIDTH <= 0.f)
         if (current == 5) window.draw(PlayerSprite5);
         if (current == 6) window.draw(PlayerSprite6);
         if (current == 7) window.draw(PlayerSprite7);
+        if (current == 8) window.draw(PlayerSprite8);
+        if (current == 9) window.draw(PlayerSprite9);
 
         window.display();
     }
