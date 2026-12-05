@@ -6,6 +6,7 @@
 
 using namespace sf;
 using namespace std;
+int score = 0;
 
 const int screen_x = 1152;
 const int screen_y = 896;
