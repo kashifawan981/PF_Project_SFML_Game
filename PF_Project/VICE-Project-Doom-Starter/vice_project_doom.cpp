@@ -6,18 +6,16 @@
 
 using namespace sf;
 using namespace std;
-int score = 0;
+int level3Lap = 0;   // 0 = first lap of level 3, 2 total
 
 const int screen_x = 1152;
 const int screen_y = 896;
-
+    
 const int cell_size = 64;
 const int height = 14;
 const int width = 18;
 
-// Player position means:
-// player_x = horizontal centre of the character
-// player_y = bottom/feet position of the character
+
 const float PLAYER_HALF_WIDTH = 18.0f;
 const float PLAYER_HEIGHT = 90.0f;
 const float CROUCH_HEIGHT = 60.0f;
@@ -37,14 +35,13 @@ const int ENEMY_LEAPING_FISH   = 7;
 
 // ---------------- LEVEL DATA ----------------
 // Every level has its own background picture, its own number of screens and its
-// own maps. '#' = solid block, '.' = empty. A screen is 14 rows x 18 columns.
-// To add level 3: draw level3Maps below, then fill in the "case 3" lines in
+
 // roomCount(), backgroundFile() and loadRoom().
 
-// LEVEL 1 (5 screens)
+// LEvel 1
 const char level1Maps[6][height][width + 1] =
 {
-    // ---- Screen 1 ----
+    
     {
         "..................",
         "..................",
@@ -167,8 +164,8 @@ const char level1Boss[height][width + 1] =
     "..................",
 };
 
-// LEVEL 2 (5 screens)
-const char level2Maps[5][height][width + 1] =
+// LEVEL 2 (6 screens, the 6th has the ladder to the boss)
+const char level2Maps[6][height][width + 1] =
 {
     // ---- Screen 1 ----
     {
@@ -198,10 +195,117 @@ const char level2Maps[5][height][width + 1] =
         "..................",
         "..................",
         "..................",
+        ".....####.........",
+        "..............####",
         "..................",
-        "...#######....####",
+        "###############...",
         "..................",
-        ".#########........",
+    },
+    // ---- Screen 3 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "...............###",
+        "..................",
+        "..########........",
+        "##########........",
+        "..........#.$#####",
+        "............$.....",
+        "............$.....",
+    },
+    // ---- Screen 4 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        ".###..........$###",
+        "..............$...",
+        "...........##.$...",
+        "..............$...",
+        "..............$##.",
+        "..........########",
+        ".......##.........",
+        "#####..........###",
+        "..................",
+    },
+    // ---- Screen 5 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "#####.............",
+        "......##########..",
+        "..................",
+        "..................",
+        "..................",
+        "######$...........",
+        "......$..#########",
+    },
+    // ---- Screen 6 (ladder down to the boss) ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "##################",
+        "##################",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        ".......$##########",
+        ".......$..........",
+        "######.$..........",
+    },
+};
+
+// LEVEL 3 (6 screens, the 6th has the ladder to the boss)
+const char level3Maps[6][height][width + 1] =
+{
+    // ---- Screen 1 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "#########..#..####",
+        "..................",
+    },
+    // ---- Screen 2 ----
+    {
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        ".....########$....",
+        ".............$....",
+        "..#..........$....",
+        "......##.....$....",
+        "####......########",
         "..................",
     },
     // ---- Screen 3 ----
@@ -214,12 +318,12 @@ const char level2Maps[5][height][width + 1] =
         "..................",
         "..................",
         "..................",
-        "...............###",
-        "....###...........",
-        "##................",
-        "....#######.......",
-        "...............###",
+        "..........####....",
         "..................",
+        "......##..........",
+        "..................",
+        "####$.####..######",
+        "....$.............",
     },
     // ---- Screen 4 ----
     {
@@ -230,12 +334,12 @@ const char level2Maps[5][height][width + 1] =
         "..................",
         "..................",
         "..................",
-        ".....########.....",
-        "##................",
+        "..............$###",
+        "..............$...",
+        "..............$...",
+        "..###......###$...",
         "..................",
-        "...##.....#####...",
-        "..................",
-        "###.............##",
+        "##################",
         "..................",
     },
     // ---- Screen 5 ----
@@ -247,27 +351,56 @@ const char level2Maps[5][height][width + 1] =
         "..................",
         "..................",
         "..................",
+        "####.............#",
+        "......#.......##..",
         "..................",
-        "......##########..",
-        "###...............",
+        "..........##......",
+        "..................",
+        "########$.....####",
+        "........$.........",
+    },
+    // ---- Screen 6 (ladder down to the boss) ----
+    {
         "..................",
         "..................",
-        "#######...........",
-        ".........#########",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "#$................",
+        ".$................",
+        ".$................",
+        ".###.$####...###..",
+        ".....$............",
+        "####.$............",
     },
 };
 
-    
-// How many screens a level has.
+// How many screens a level has. Each one has total of 6 level 3 has loop in it
 int roomCount(int level)
 {
     switch (level)
     {
         case 1: return 6;
-        case 2: return 5;
-        // case 3: return ...;
+        case 2: return 6;
+        case 3: return 6;
     }
     return 1;
+}
+
+// Colour of the boss room for each level 
+
+Color bossBackgroundColor(int level)
+{
+    switch (level)
+    {
+        case 1: return Color(0, 0, 0);       // black
+        case 2: return Color(28, 14, 46);    // dark purple
+        case 3: return Color(78, 112, 65);   // green
+    }
+    return Color(0, 0, 0);                   // anything else: black
 }
 
 // Background picture of a level.
@@ -294,7 +427,7 @@ int roomWidth(int level, int imageWidth)
 
 // Copies the map of one screen of one level into the live level array (lvl).
 // If boss is true, the boss screen map is loaded instead.
-void loadRoom(char** lvl, int level, int room, bool boss = false)
+void loadRoom(char lvl[height][width], int level, int room, bool boss = false)
 {
     for (int i = 0; i < height; i++)
     {
@@ -311,29 +444,29 @@ void loadRoom(char** lvl, int level, int room, bool boss = false)
             {
                 case 1: lvl[i][j] = level1Maps[room][i][j]; break;
                 case 2: lvl[i][j] = level2Maps[room][i][j]; break;
-                // case 3: lvl[i][j] = level3Maps[room][i][j]; break;
+                case 3: lvl[i][j] = level3Maps[room][i][j]; break;
                 default: lvl[i][j] = '.'; break;
             }
         }
     }
 }
 
- // ------------Ladder helper function-------
-bool isLadder(char** lvl, int row, int col)
+ // Ladder helper function-------
+bool isLadder(char lvl[height][width], int row, int col)
 {
     if (row < 0 || row >= height || col < 0 || col >= width) return false;
     return lvl[row][col] == '$';
 }
 
 // Top cell of a ladder (a ladder cell with no ladder above it).
-bool ladderTop(char** lvl, int row, int col)
+bool ladderTop(char lvl[height][width], int row, int col)
 {
     return isLadder(lvl, row, col) && !isLadder(lvl, row - 1, col);
 }
 
 // Returns the ladder column the player overlaps, or -1 if none.
 // Checks body rows AND the cell just below the feet (so you can climb down from the top).
-int ladderColumn(char** lvl, float x, float feetY, float h)
+int ladderColumn(char lvl[height][width], float x, float feetY, float h)
 {
     int col = (int)floor(x / cell_size);
     int topRow = (int)floor((feetY - h) / cell_size);
@@ -344,7 +477,7 @@ int ladderColumn(char** lvl, float x, float feetY, float h)
 }
 
 
-bool isSolid(char** lvl, int row, int col)
+bool isSolid(char lvl[height][width], int row, int col)
 {
     // Outside the map is treated as empty here.
     // Screen-edge handling will be added with the level system.
@@ -354,7 +487,7 @@ bool isSolid(char** lvl, int row, int col)
     return lvl[row][col] == '#';
 }
 
-void display_level(RenderWindow& window, char** lvl,
+void display_level(RenderWindow& window, char lvl[height][width],
                    Sprite& bgSprite, Sprite& blockSprite, Sprite& ladderSprite,
                    bool bossRoom)
 {
@@ -384,7 +517,7 @@ void display_level(RenderWindow& window, char** lvl,
 }
 
 
-bool touchesSolidHorizontally(char** lvl, float nextX,
+bool touchesSolidHorizontally(char lvl[height][width], float nextX,
                               float playerY, float playerHeight)
 {
     float left = nextX - PLAYER_HALF_WIDTH;
@@ -416,7 +549,7 @@ bool touchesSolidHorizontally(char** lvl, float nextX,
 
   // Player Gravity for ground 
 
-  void player_gravity(char** lvl, float& playerY, float& velocityY,
+  void player_gravity(char lvl[height][width], float& playerY, float& velocityY,
                     bool& onGround, float gravity,
                     float terminalVelocity, float playerX,
                     float playerHeight)
@@ -496,7 +629,7 @@ bool touchesSolidHorizontally(char** lvl, float nextX,
 
   // Finds the first solid block below the given x position, so the player
 // starts standing on it (works for every level).
-float findStartY(char** lvl, float x)
+float findStartY(char lvl[height][width], float x)
 {
     int col = static_cast<int>(x / cell_size);
     int row = 0;
@@ -508,10 +641,11 @@ float findStartY(char** lvl, float x)
 }
 
 // Loads the background and the first screen of a level.
-bool loadLevel(int level, char** lvl, Texture& bgTex, Sprite& bgSprite,
+bool loadLevel(int level, char lvl[height][width], Texture& bgTex, Sprite& bgSprite,
                int& currentRoom, int& roomSize, int& roomW, int& imgH,
                float& scale)
 {
+    level3Lap = 0;   // entering level 3 always starts at lap 1
     // Load background
     if (!bgTex.loadFromFile(backgroundFile(level)))
         return false;
@@ -532,7 +666,7 @@ bool loadLevel(int level, char** lvl, Texture& bgTex, Sprite& bgSprite,
         IntRect(0, 0, roomW, imgH)
     );
 
-    // Scale to window dimensions
+    // Scale to window dimensions   
     float scaleX = static_cast<float>(screen_x) / roomW;
     float scaleY = static_cast<float>(screen_y) / imgH;
 
@@ -549,9 +683,9 @@ bool loadLevel(int level, char** lvl, Texture& bgTex, Sprite& bgSprite,
     return true;
 }
 
-// ---------------- ENEMY & COLLISION FUNCTIONS ----------------
+// ENEMY & COLLISION FUNCTIONS ----------------
 
-// Checks if two boxes overlap. (x, y) is the bottom-center of each box.
+
 bool boxesOverlap(float x1, float y1, float w1, float h1,
                   float x2, float y2, float w2, float h2)
 {
@@ -571,7 +705,7 @@ bool boxesOverlap(float x1, float y1, float w1, float h1,
     return false;
 }
 
-// Gives the hitbox width and height for each of the 7 enemy types.
+// Gives the hitbox width and height for each of the 7 enemy types.   Phase 2 hitbox concept 
 void getEnemySize(int type, float& w, float& h)
 {
     switch (type)
@@ -588,7 +722,7 @@ void getEnemySize(int type, float& w, float& h)
 }
 
 // Checks if there is a solid floor block just ahead of an enemy so it stays on its platform.
-bool hasFloorAhead(char** lvl, float x, float y, int dir, float halfW)
+bool hasFloorAhead(char lvl[height][width], float x, float y, int dir, float halfW)
 {
     float checkX = x + dir * (halfW + 6.0f);
     int col = static_cast<int>(floor(checkX / cell_size));
@@ -597,7 +731,7 @@ bool hasFloorAhead(char** lvl, float x, float y, int dir, float halfW)
 }
 
 // Checks if an enemy hits a solid wall horizontally.
-bool enemyHitsWall(char** lvl, float nextX, float y, float halfW, float h)
+bool enemyHitsWall(char lvl[height][width], float nextX, float y, float halfW, float h)
 {
     float left = nextX - halfW;
     float right = nextX + halfW;
@@ -644,7 +778,7 @@ void addEnemy(int type, float x, float y, int dir,
     enemyCount++;
 }
 
-// Fires one projectile from an enemy (Green Shooter bolt or Leaping Fish fireball).
+// Fires one projectile from an enemy (Green Shooter bolt or Leaping Fish fireball). // Asked from AI to help in projectile moeed understand it first!
 void spawnEnemyBullet(float x, float y, float vx, float vy, int kind,
                       bool eBulletActive[], float eBulletX[], float eBulletY[],
                       float eBulletVX[], float eBulletVY[], int eBulletKind[])
@@ -663,8 +797,8 @@ void spawnEnemyBullet(float x, float y, float vx, float vy, int kind,
         }
     }
 }
-
-// Places all enemies for the current level and screen (matching Level 1 layout + all 7 enemy types).
+  
+// Places all enemies for the current level and screen (matching Level 1 layout + all 7 enemy types). Random position
 void loadEnemiesForRoom(int level, int room, bool bossRoom,
                         int enemyType[], float enemyX[], float enemyY[], float enemyBaseY[],
                         float enemyVX[], float enemyVY[], int enemyDir[],
@@ -693,93 +827,254 @@ void loadEnemiesForRoom(int level, int room, bool bossRoom,
         return;
     }
 
-    if (level == 1)
+   if (level == 1)
     {
-        if (room == 0) // Screen 1: Spiked Crawler & Blue Jumping Enemy
+        if (room == 0) // Screen 1: queue #1-2 -> 2 crawlers
         {
-            addEnemy(ENEMY_SPIKED_CRAWLER, 460.0f, 12.0f * cell_size, -1,
+            addEnemy(ENEMY_SPIKED_CRAWLER, 300.0f, 12.0f * cell_size, 1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_BLUE_JUMPER, 940.0f, 11.0f * cell_size, -1,
+            addEnemy(ENEMY_SPIKED_CRAWLER, 560.0f, 12.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
-        else if (room == 1) // Screen 2: Flying Insects, Spiked Crawler & Blue Jumper
+        else if (room == 1) // Screen 2: queue #3-5 -> 2 crawlers + 1 jumper
         {
-            addEnemy(ENEMY_FLYING_INSECT, 240.0f, 520.0f, 1,
+            addEnemy(ENEMY_SPIKED_CRAWLER, 450.0f, 12.0f * cell_size, 1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_SPIKED_CRAWLER, 540.0f, 12.0f * cell_size, -1,
+            addEnemy(ENEMY_SPIKED_CRAWLER, 700.0f, 12.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_BLUE_JUMPER, 780.0f, 12.0f * cell_size, -1,
-                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_FLYING_INSECT, 940.0f, 480.0f, -1,
+            addEnemy(ENEMY_BLUE_JUMPER, 830.0f, 12.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
-        else if (room == 2) // Screen 3: Blue Jumper, Leaping Fish & Flying Insect
+        else if (room == 2) // Screen 3: queue #6-7 -> 2 jumpers
         {
-            addEnemy(ENEMY_BLUE_JUMPER, 440.0f, 11.0f * cell_size, -1,
+            addEnemy(ENEMY_BLUE_JUMPER, 330.0f, 11.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_LEAPING_FISH, 700.0f, static_cast<float>(screen_y + 40), -1,
-                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_FLYING_INSECT, 840.0f, 500.0f, -1,
+            addEnemy(ENEMY_BLUE_JUMPER, 540.0f, 11.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
-        else if (room == 3) // Screen 4: Leopard, Green Shooter & Flying Insect
+        else if (room == 3) // Screen 4: queue #8-10 -> 2 jumpers + 1 insect
         {
-            addEnemy(ENEMY_LEOPARD, 520.0f, 13.0f * cell_size, -1,
+            addEnemy(ENEMY_BLUE_JUMPER, 300.0f, 13.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_GREEN_SHOOTER, 640.0f, 11.0f * cell_size, -1,
+            addEnemy(ENEMY_BLUE_JUMPER, 640.0f, 11.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_FLYING_INSECT, 880.0f, 510.0f, -1,
+            addEnemy(ENEMY_FLYING_INSECT, 900.0f, 560.0f, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
-        else if (room == 4) // Screen 5: Leaping Fish, Tribal Warrior & Green Shooter
+        else if (room == 4) // Screen 5: queue #11-12 -> 2 insects
         {
-            addEnemy(ENEMY_LEAPING_FISH, 500.0f, static_cast<float>(screen_y + 40), -1,
+            addEnemy(ENEMY_FLYING_INSECT, 350.0f, 600.0f, 1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_TRIBAL_WARRIOR, 700.0f, 13.0f * cell_size, -1,
-                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_GREEN_SHOOTER, 1020.0f, 11.0f * cell_size, -1,
+            addEnemy(ENEMY_FLYING_INSECT, 800.0f, 540.0f, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
-        else if (room == 5) // Screen 6: Spiked Crawler, Leopard & Tribal Warrior
+        else if (room == 5) // Screen 6: queue #13-15 -> 3 insects
         {
-            addEnemy(ENEMY_SPIKED_CRAWLER, 600.0f, 11.0f * cell_size, -1,
+            addEnemy(ENEMY_FLYING_INSECT, 300.0f, 620.0f, 1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_LEOPARD, 880.0f, 11.0f * cell_size, -1,
+            addEnemy(ENEMY_FLYING_INSECT, 650.0f, 560.0f, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_TRIBAL_WARRIOR, 1040.0f, 11.0f * cell_size, -1,
+            addEnemy(ENEMY_FLYING_INSECT, 950.0f, 600.0f, 1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
     }
-    else if (level == 2)
+         else if (level == 2)
     {
-        if (room == 0)
+        if (room == 0) // Screen 1: 2 leopards, far apart on the full floor
         {
-            addEnemy(ENEMY_LEOPARD, 500.0f, 12.0f * cell_size, -1,
+            addEnemy(ENEMY_LEOPARD, 640.0f, 12.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_GREEN_SHOOTER, 920.0f, 12.0f * cell_size, -1,
+            addEnemy(ENEMY_LEOPARD, 1020.0f, 12.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
-        else if (room == 1)
+        else if (room == 1) // Screen 2: 2 leopards on the floor + 1 warrior on the right platform
         {
-            addEnemy(ENEMY_LEOPARD, 420.0f, 10.0f * cell_size, -1,
+            addEnemy(ENEMY_LEOPARD, 420.0f, 12.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_GREEN_SHOOTER, 1020.0f, 10.0f * cell_size, -1,
+            addEnemy(ENEMY_LEOPARD, 820.0f, 12.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_FLYING_INSECT, 720.0f, 460.0f, -1,
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 1000.0f, 10.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
         }
-        else
+        else if (room == 2) // Screen 3: 2 leopards on the thick platform, shooter + warrior on the right ledge
         {
-            addEnemy(ENEMY_TRIBAL_WARRIOR, 550.0f, 10.0f * cell_size, -1,
+            addEnemy(ENEMY_LEOPARD, 360.0f, 9.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
-            addEnemy(ENEMY_BLUE_JUMPER, 840.0f, 12.0f * cell_size, -1,
+            addEnemy(ENEMY_LEOPARD, 590.0f, 9.0f * cell_size, -1,
                      enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 900.0f, 11.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_GREEN_SHOOTER, 1080.0f, 11.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+        }
+        else if (room == 3) // Screen 4: leopard on the small step, leopard + shooter on the long ledge, warrior on the left floor
+        {
+            addEnemy(ENEMY_LEOPARD, 512.0f, 11.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_LEOPARD, 830.0f, 10.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_GREEN_SHOOTER, 680.0f, 10.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 270.0f, 12.0f * cell_size, 1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+        }
+        else if (room == 4) // Screen 5: 1 leopard + 3 warriors + 1 shooter
+        {
+            addEnemy(ENEMY_LEOPARD, 950.0f, 13.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 640.0f, 13.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 520.0f, 8.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 300.0f, 12.0f * cell_size, 1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_GREEN_SHOOTER, 800.0f, 8.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+        }
+        else if (room == 5) // Screen 6: 1 leopard + 1 shooter on the right ledge, 2 warriors
+        {
+            addEnemy(ENEMY_LEOPARD, 1000.0f, 11.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_GREEN_SHOOTER, 1090.0f, 11.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 700.0f, 11.0f * cell_size, -1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            addEnemy(ENEMY_TRIBAL_WARRIOR, 300.0f, 13.0f * cell_size, 1,
+                     enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+        }
+    }
+
+            else if (level == 3)
+    {
+        const float WATER = (float)(screen_y + 40);   // fish start below the screen
+
+        if (level3Lap == 0)   // LAP 1
+        {
+            if (room == 0)
+            {
+                addEnemy(ENEMY_LEAPING_FISH, 640.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_FLYING_INSECT, 300.0f, 600.0f, 1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_BLUE_JUMPER, 450.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 1)
+            {
+                addEnemy(ENEMY_LEOPARD, 1000.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 520.0f, 8.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 450.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 2)
+            {
+                addEnemy(ENEMY_LEOPARD, 1000.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 770.0f, 8.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 700.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_FLYING_INSECT, 500.0f, 560.0f, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 3)
+            {
+                addEnemy(ENEMY_LEOPARD, 1050.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 400.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_BLUE_JUMPER, 650.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_FLYING_INSECT, 800.0f, 520.0f, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 4)
+            {
+                addEnemy(ENEMY_LEOPARD, 1000.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_BLUE_JUMPER, 300.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 770.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_FLYING_INSECT, 800.0f, 560.0f, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 5)
+            {
+                addEnemy(ENEMY_LEOPARD, 500.0f, 11.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 930.0f, 11.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 700.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+        }
+        else                  // LAP 2
+        {
+            if (room == 0)
+            {
+                addEnemy(ENEMY_LEOPARD, 1020.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 830.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 400.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 1)
+            {
+                addEnemy(ENEMY_LEOPARD, 520.0f, 8.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 300.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_BLUE_JUMPER, 760.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 2)
+            {
+                addEnemy(ENEMY_LEOPARD, 1000.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 540.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 350.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 3)
+            {
+                addEnemy(ENEMY_LEOPARD, 800.0f, 10.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_BLUE_JUMPER, 500.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_FLYING_INSECT, 300.0f, 600.0f, 1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 4)
+            {
+                addEnemy(ENEMY_LEOPARD, 1000.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 350.0f, 12.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 544.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_FLYING_INSECT, 800.0f, 560.0f, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
+            else if (room == 5)
+            {
+                addEnemy(ENEMY_TRIBAL_WARRIOR, 930.0f, 11.0f * cell_size, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_LEAPING_FISH, 500.0f, WATER, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+                addEnemy(ENEMY_FLYING_INSECT, 900.0f, 520.0f, -1,
+                         enemyType, enemyX, enemyY, enemyBaseY, enemyVX, enemyVY, enemyDir, enemyAlive, enemyOnGround, enemyFired, enemyTimer, enemyCount);
+            }
         }
     }
 }
 
 // Updates movement for all 7 enemy types, projectiles, and collisions with the hero.
-void updateEnemiesAndCombat(char** lvl, float& player_x, float& player_y,
+void updateEnemiesAndCombat(char lvl[height][width], float& player_x, float& player_y,
                             float& velocityY, float currentHeight, int facing,
                             int& playerLife, int& hurtTimer, int& score,
                             int attackTimer,
@@ -1244,6 +1539,421 @@ void drawEnemiesAndBullets(RenderWindow& window,
     }
 }
 
+// Boss of level 1
+const int   BOSS_MAX_LIFE = 30;
+
+// The hero is drawn at 3x (about 99 px tall). The boss is drawn at 7x,
+// so he is about twice as tall as the hero (about 196 px).
+const float BOSS_SCALE    = 7.0f;
+const float BOSS_W        = 100.0f;   // hitbox width  (screen pixels)
+const float BOSS_H        = 190.0f;   // hitbox height (screen pixels)
+
+// Boss feet always stand on the boss-room floor (row 12).
+const float BOSS_GROUND_Y = 12.0f * cell_size;
+
+// Set to false if your boss looks backwards (mirrored).
+const bool  BOSS_SPRITE_FACES_RIGHT = false;
+
+const int BOSS_WALK  = 0;   // chasing the hero
+const int BOSS_THROW = 1;   // throwing the orange block
+const int BOSS_LEAP  = 2;   // pouncing at the hero
+
+// Boss sprite frames inside Data/boss1.png  -> { x, y, width, height }
+const int BOSS_FRAMES = 4;
+const int bossRect[BOSS_FRAMES][4] =
+{
+    {  10,  9, 20, 28 },   // 0 chase A
+    {  38,  9, 20, 28 },   // 1 chase B
+    {  65,  5, 25, 34 },   // 2 throw (arm up)
+    {  95,  6, 26, 33 },   // 3 leap
+};
+
+// The orange block that the boss throws as his weapon (same sprite sheet).
+const int   bossWeaponRect[4]   = { 185, 15, 85, 13 };   // x, y, width, height
+const float BOSS_WEAPON_SCALE   = 2.0f;
+const float BOSS_WEAPON_SPEED   = 8.0f;
+
+// Damage to the hero
+const int   BOSS_WEAPON_DAMAGE  = 30;   // orange block hit
+const int   BOSS_CONTACT_DAMAGE = 20;   // touching the boss (same as normal enemies)
+
+// The thrown orange block (only one at a time)
+bool  bossWeaponActive = false;
+float bossWeaponX      = 0.0f;   // bottom-centre of the block
+float bossWeaponY      = 0.0f;
+int   bossWeaponDir    = 1;
+
+// Does everything for the boss in one frame: chasing, weapon, being hurt, hurting the hero.
+// (Same parameters as before, so the calls in main() do not change.)
+void updateBoss(char lvl[height][width], float player_x, float player_y, float currentHeight,
+                int facing, int attackTimer,
+                int& playerLife, int& hurtTimer, int& score,
+                bool& bossActive, int& bossLife,
+                float& bossX, float& bossY, float& bossVX, float& bossVY,
+                int& bossDir, int& bossState, int& bossTimer,
+                int& bossHitTimer, int& bossCycle,
+                bool eBulletActive[], float eBulletX[], float eBulletY[],
+                float eBulletVX[], float eBulletVY[], int eBulletKind[],
+                bool pBulletActive[], float pBulletX[], float pBulletY[])
+{
+    if (!bossActive)
+    {
+        bossWeaponActive = false;   // no boss, no thrown block
+        return;
+    }
+
+    float halfW = BOSS_W / 2.0f;
+    bossTimer++;
+    if (bossHitTimer > 0) bossHitTimer--;
+
+    float distX = fabs(player_x - bossX);
+
+    // ---------------- AI ----------------
+    if (bossState == BOSS_WALK)
+    {
+        // Chase the hero like the other enemies: always walk toward him,
+        // and speed up when he is close.
+        bossDir = (player_x < bossX) ? -1 : 1;
+
+        float speed = 2.4f;
+        if (distX < 300.0f && fabs(player_y - bossY) < 130.0f)
+            speed = 3.2f;
+
+        bossX += bossDir * speed;
+
+        if (bossTimer >= 90)
+        {
+            bossCycle++;
+            bossTimer = 0;
+
+            if (bossCycle % 2 == 1)
+            {
+                bossState = BOSS_THROW;
+            }
+            else
+            {
+                // Pounce at the hero (the jump distance matches how far he is)
+                float jumpVX = distX / 48.0f;
+                if (jumpVX < 3.0f) jumpVX = 3.0f;
+                if (jumpVX > 8.0f) jumpVX = 8.0f;
+
+                bossState = BOSS_LEAP;
+                bossVY = -17.0f;
+                bossVX = bossDir * jumpVX;
+            }
+        }
+    }
+    else if (bossState == BOSS_THROW)
+    {
+        bossDir = (player_x < bossX) ? -1 : 1;
+
+        // Throw the orange block in the middle of the animation
+        if (bossTimer == 30 && !bossWeaponActive)
+        {
+            bossWeaponActive = true;
+            bossWeaponDir = bossDir;
+            bossWeaponX = bossX + bossDir * 90.0f;
+            bossWeaponY = bossY - 70.0f;   // chest height: duck or jump to avoid it
+        }
+
+        if (bossTimer >= 55)
+        {
+            bossState = BOSS_WALK;
+            bossTimer = 0;
+        }
+    }
+    else if (bossState == BOSS_LEAP)
+    {
+        bossX += bossVX;
+        bossVY += 0.7f;
+        bossY += bossVY;
+
+        if (bossVY >= 0.0f && bossY >= BOSS_GROUND_Y)
+        {
+            bossY = BOSS_GROUND_Y;
+            bossVY = 0.0f;
+            bossVX = 0.0f;
+            bossState = BOSS_WALK;
+            bossTimer = 0;
+        }
+    }
+
+    // Keep boss inside the screen
+    if (bossX < halfW + 5.0f)             bossX = halfW + 5.0f;
+    if (bossX > screen_x - halfW - 5.0f)  bossX = screen_x - halfW - 5.0f;
+
+    // ---------------- THROWN ORANGE BLOCK ----------------
+    if (bossWeaponActive)
+    {
+        bossWeaponX += bossWeaponDir * BOSS_WEAPON_SPEED;
+
+        if (bossWeaponX < -150.0f || bossWeaponX > screen_x + 150.0f)
+        {
+            bossWeaponActive = false;
+        }
+        else if (hurtTimer == 0 &&
+                 boxesOverlap(player_x, player_y, PLAYER_HALF_WIDTH * 2.0f, currentHeight,
+                              bossWeaponX, bossWeaponY,
+                              bossWeaponRect[2] * BOSS_WEAPON_SCALE,
+                              bossWeaponRect[3] * BOSS_WEAPON_SCALE))
+        {
+            playerLife -= BOSS_WEAPON_DAMAGE;
+            if (playerLife < 0) playerLife = 0;
+            hurtTimer = 60;
+            bossWeaponActive = false;
+        }
+    }
+
+    // ---------------- HERO WHIP HITS BOSS ----------------
+    if (attackTimer >= 4 && attackTimer <= 13 && bossHitTimer == 0)
+    {
+        float whipCenterX = player_x + facing * 48.0f;
+        if (boxesOverlap(whipCenterX, player_y - 8.0f, 78.0f, currentHeight - 8.0f,
+                         bossX, bossY, BOSS_W, BOSS_H))
+        {
+            bossLife -= 2;
+            bossHitTimer = 20;
+        }
+    }
+
+    // ---------------- HERO BULLETS HIT BOSS ----------------
+    for (int b = 0; b < MAX_PLAYER_BULLETS; b++)
+    {
+        if (!pBulletActive[b])
+            continue;
+
+        if (boxesOverlap(pBulletX[b], pBulletY[b] + 8.0f, 20.0f, 16.0f,
+                         bossX, bossY, BOSS_W, BOSS_H))
+        {
+            pBulletActive[b] = false;
+            bossLife -= 1;
+            bossHitTimer = 8;
+        }
+    }
+
+    // ---------------- BOSS TOUCHES HERO ----------------
+    if (hurtTimer == 0)
+    {
+        if (boxesOverlap(player_x, player_y, PLAYER_HALF_WIDTH * 2.0f, currentHeight,
+                         bossX, bossY, BOSS_W, BOSS_H))
+        {
+            playerLife -= BOSS_CONTACT_DAMAGE;
+            if (playerLife < 0) playerLife = 0;
+            hurtTimer = 60;
+        }
+    }
+
+    // ---------------- BOSS DEFEATED ----------------
+    if (bossLife <= 0)
+    {
+        bossActive = false;
+        bossWeaponActive = false;
+        score += 1000;
+    }
+}
+
+// Draws the boss, the thrown orange block and the boss life bar.
+void drawBoss(RenderWindow& window, Sprite& bossSprite,
+              bool bossActive, int bossLife,
+              float bossX, float bossY, int bossDir,
+              int bossState, int bossTimer, int bossHitTimer)
+{
+    if (!bossActive)
+        return;
+
+    int frame = 0;
+    if (bossState == BOSS_WALK)       frame = (bossTimer / 10) % 2;
+    else if (bossState == BOSS_THROW) frame = 2;
+    else                              frame = 3;
+
+    // Blink while hurt
+    if (bossHitTimer == 0 || (bossHitTimer / 3) % 2 == 0)
+    {
+        int w = bossRect[frame][2];
+        int h = bossRect[frame][3];
+        bossSprite.setTextureRect(IntRect(bossRect[frame][0], bossRect[frame][1], w, h));
+        bossSprite.setOrigin(w / 2.0f, static_cast<float>(h));
+        bossSprite.setPosition(bossX, bossY);
+
+        float flip = BOSS_SPRITE_FACES_RIGHT ? 1.0f : -1.0f;
+        bossSprite.setScale(BOSS_SCALE * bossDir * flip, BOSS_SCALE);
+        window.draw(bossSprite);
+    }
+
+    // The orange block weapon
+    if (bossWeaponActive)
+    {
+        int w = bossWeaponRect[2];
+        int h = bossWeaponRect[3];
+        bossSprite.setTextureRect(IntRect(bossWeaponRect[0], bossWeaponRect[1], w, h));
+        bossSprite.setOrigin(w / 2.0f, static_cast<float>(h));
+        bossSprite.setPosition(bossWeaponX, bossWeaponY);
+        bossSprite.setScale(BOSS_WEAPON_SCALE * bossWeaponDir, BOSS_WEAPON_SCALE);
+        window.draw(bossSprite);
+    }
+
+    // Boss life bar (top right)
+    RectangleShape barBack(Vector2f(300.0f, 18.0f));
+    barBack.setPosition(screen_x - 390.0f, 20.0f);   // moved left, the menu button is at the corner
+    barBack.setFillColor(Color(60, 0, 0));
+    barBack.setOutlineColor(Color::White);
+    barBack.setOutlineThickness(2.0f);
+    window.draw(barBack);
+
+    RectangleShape barFill(Vector2f(300.0f * bossLife / BOSS_MAX_LIFE, 18.0f));
+    barFill.setPosition(screen_x - 390.0f, 20.0f);
+    barFill.setFillColor(Color(220, 40, 40));
+    window.draw(barFill);
+}
+
+// ---------------- LEVEL MENU (three-line button at the top right) ----------------
+const float MENU_BTN_SIZE = 46.0f;
+const float MENU_BTN_X    = screen_x - MENU_BTN_SIZE - 14.0f;
+const float MENU_BTN_Y    = 14.0f;
+
+const float MENU_PANEL_W  = 240.0f;
+const float MENU_PANEL_X  = screen_x - MENU_PANEL_W - 14.0f;
+const float MENU_PANEL_Y  = MENU_BTN_Y + MENU_BTN_SIZE + 8.0f;
+const float MENU_ITEM_H   = 50.0f;
+const float MENU_ITEM_GAP = 10.0f;
+const float MENU_PADDING  = 15.0f;
+const int   MENU_ITEMS    = 5;   // 0 = Resume, 1 = View Controls, 2..4 = Level 1..3
+
+bool pointInRect(float px, float py, float x, float y, float w, float h)
+{
+    return px >= x && px <= x + w && py >= y && py <= y + h;
+}
+
+float menuItemX() { return MENU_PANEL_X + MENU_PADDING; }
+float menuItemW() { return MENU_PANEL_W - 2.0f * MENU_PADDING; }
+float menuItemY(int i) { return MENU_PANEL_Y + MENU_PADDING + i * (MENU_ITEM_H + MENU_ITEM_GAP); }
+float menuPanelH()
+{
+    return 2.0f * MENU_PADDING + MENU_ITEMS * MENU_ITEM_H + (MENU_ITEMS - 1) * MENU_ITEM_GAP;
+}
+
+void drawLevelMenu(RenderWindow& window, bool menuOpen, int currentLevel,
+                   Font& font, bool fontLoaded, float mouseX, float mouseY)
+{
+    const Color white(255, 255, 255);
+    const Color orange(255, 140, 0);
+
+    bool btnHover = pointInRect(mouseX, mouseY, MENU_BTN_X, MENU_BTN_Y,
+                                MENU_BTN_SIZE, MENU_BTN_SIZE);
+    Color accent = (btnHover || menuOpen) ? orange : white;
+
+    RectangleShape btn(Vector2f(MENU_BTN_SIZE, MENU_BTN_SIZE));
+    btn.setPosition(MENU_BTN_X, MENU_BTN_Y);
+    btn.setFillColor(Color(15, 25, 60, 230));
+    btn.setOutlineThickness(2.0f);
+    btn.setOutlineColor(accent);
+    window.draw(btn);
+
+    for (int k = 0; k < 3; k++)
+    {
+        RectangleShape line(Vector2f(26.0f, 4.0f));
+        line.setPosition(MENU_BTN_X + 10.0f, MENU_BTN_Y + 11.0f + k * 10.0f);
+        line.setFillColor(accent);
+        window.draw(line);
+    }
+
+    if (!menuOpen)
+        return;
+
+    RectangleShape panel(Vector2f(MENU_PANEL_W, menuPanelH()));
+    panel.setPosition(MENU_PANEL_X, MENU_PANEL_Y);
+    panel.setFillColor(Color(10, 15, 40, 235));
+    panel.setOutlineThickness(2.0f);
+    panel.setOutlineColor(orange);
+    window.draw(panel);
+
+    for (int i = 0; i < MENU_ITEMS; i++)
+    {
+        bool isLevelItem = (i >= 2);
+        int level = i - 1;                 // items 2,3,4 -> levels 1,2,3
+        float ix = menuItemX();
+        float iy = menuItemY(i);
+
+        bool hover = pointInRect(mouseX, mouseY, ix, iy, menuItemW(), MENU_ITEM_H);
+        bool current = isLevelItem && (level == currentLevel);
+
+        RectangleShape item(Vector2f(menuItemW(), MENU_ITEM_H));
+        item.setPosition(ix, iy);
+        if (current)    item.setFillColor(Color(235, 120, 20));
+        else if (hover) item.setFillColor(Color(45, 100, 200));
+        else            item.setFillColor(Color(25, 60, 140));
+        item.setOutlineThickness(2.0f);
+        item.setOutlineColor(current ? white : orange);
+        window.draw(item);
+
+        if (isLevelItem)
+        {
+            for (int k = 0; k < level; k++)
+            {
+                RectangleShape pip(Vector2f(10.0f, 10.0f));
+                pip.setPosition(ix + 14.0f + k * 15.0f, iy + MENU_ITEM_H / 2.0f - 5.0f);
+                pip.setFillColor(current ? white : orange);
+                window.draw(pip);
+            }
+        }
+
+        if (fontLoaded)
+        {
+            string name;
+            if (i == 0)      name = "RESUME";
+            else if (i == 1) name = "VIEW CONTROLS";
+            else             name = "LEVEL " + to_string(level);
+
+            Text label;
+            label.setFont(font);
+            label.setString(name);
+            label.setCharacterSize(22);
+            label.setFillColor(white);
+            label.setPosition(isLevelItem ? ix + 70.0f : ix + 15.0f, iy + 12.0f);
+            window.draw(label);
+        }
+    }
+}
+
+// Big centred panel that lists the controls.
+void drawControlsPanel(RenderWindow& window, Font& font, bool fontLoaded)
+{
+    const float w = 620.0f;
+    const float h = 520.0f;
+    const float x = (screen_x - w) / 2.0f;
+    const float y = (screen_y - h) / 2.0f;
+
+    RectangleShape panel(Vector2f(w, h));
+    panel.setPosition(x, y);
+    panel.setFillColor(Color(10, 15, 40, 240));
+    panel.setOutlineThickness(3.0f);
+    panel.setOutlineColor(Color(255, 140, 0));
+    window.draw(panel);
+
+    if (!fontLoaded)
+        return;
+
+    Text t;
+    t.setFont(font);
+    t.setCharacterSize(26);
+    t.setFillColor(Color::White);
+    t.setPosition(x + 40.0f, y + 30.0f);
+    t.setString(
+        "CONTROLS\n\n"
+        "Left / Right : Move\n"
+        "Up or Z : Jump\n"
+        "Down : Crouch\n"
+        "Up / Down : Climb ladder\n"
+        "Z (on ladder) : Jump off\n"
+        "X or Space : Laser whip\n"
+        "F or C : Shoot\n"
+        "R : Restart (Game Over)\n"
+        "Esc : Quit\n\n"
+        "Click anywhere to go back"
+    );
+    window.draw(t);
+}
+
 //main function
 
 int main()
@@ -1260,13 +1970,11 @@ int main()
   
     // ---------------- LEVEL MAP + BACKGROUND ----------------
 
-    char** lvl = new char*[height];
-
-    for (int i = 0; i < height; i++)
-        lvl[i] = new char[width];
+        char lvl[height][width];         //static array instead of dynamic array 
 
     int currentLevel = 1;        // 1, 2, 3 ...
     int currentRoom = 0;
+    int level3Lap; 
     int roomSize = 1;            // screens in this level (set by loadLevel)
     int roomW = 1;               // width of one screen slice of the picture
     int imgH = 1;                // height of the picture
@@ -1279,8 +1987,6 @@ int main()
                    currentRoom, roomSize, roomW, imgH, scale))
     {
         cout << "Error: Could not load " << backgroundFile(currentLevel) << endl;
-        for (int i = 0; i < height; i++) delete[] lvl[i];
-        delete[] lvl;
         return 1;
     }
 
@@ -1292,11 +1998,6 @@ int main()
     if (!blockTexture.loadFromFile("Data/block2.jpg"))
     {
         cout << "Error: Could not load Data/block2.jpg" << endl;
-
-        for (int i = 0; i < height; i++)
-            delete[] lvl[i];
-
-        delete[] lvl;
         return 1;
     }
 
@@ -1359,11 +2060,6 @@ int main()
         cout << "Error: Could not load Data/mainCharacter.png" << endl;
 
         lvlMusic.stop();
-
-        for (int i = 0; i < height; i++)
-            delete[] lvl[i];
-
-        delete[] lvl;
         return 1;
     }
 
@@ -1405,9 +2101,7 @@ int main()
     PlayerSprite7.setTextureRect(IntRect(209, 21, 18, 22));
     PlayerSprite7.setOrigin(9, 22);
 
-    // TODO: replace these two rectangles with your real ladder-climbing sprites.
-    // (They are placeholders, currently copies of the standing sprite.)
-    // Keep setOrigin(width / 2, height) so the feet stay at player_y.
+
     PlayerSprite8.setTexture(PlayerTexture);
     PlayerSprite8.setTextureRect(IntRect(11, 535, 16, 36));
     PlayerSprite8.setOrigin(8, 33);
@@ -1459,8 +2153,6 @@ int main()
     {
         cout << "Error: Could not load enemy sprite sheets from Assets/Sprites/" << endl;
         lvlMusic.stop();
-        for (int i = 0; i < height; i++) delete[] lvl[i];
-        delete[] lvl;
         return 1;
     }
 
@@ -1547,6 +2239,17 @@ int main()
     lifeBlockSprite.setTextureRect(IntRect(117, 31, 4, 4));
     lifeBlockSprite.setScale(5.5f, 4.5f);
 
+    // PART 2: in main(), paste right after the "Health bar block sprite" lines
+//         (after lifeBlockSprite.setScale(5.5f, 4.5f);)
+// ---------------------------------------------------------------------
+
+    // ---------------- BOSS TEXTURE ----------------
+    Texture bossTexture;
+    Sprite bossSprite;
+    if (!bossTexture.loadFromFile("Data/boss1.png"))
+        cout << "Warning: Could not load Data/boss1.png" << endl;
+    bossSprite.setTexture(bossTexture);
+
     // Optional text HUD (loads system font if available)
     Font hudFont;
     bool fontLoaded = false;
@@ -1600,11 +2303,30 @@ int main()
 
     // Hero Life & Attack variables
     int playerLife = 100;
+    int playerLives = 3;
     int hurtTimer = 0;
     int attackTimer = 0;
     int shootTimer = 0;
     int score = 0;
     bool gameOver = false;
+
+    // PART 3: in main(), paste right after "bool gameOver = false;"
+//         (the Hero Life & Attack variables block)
+// ---------------------------------------------------------------------
+
+    // Boss variables
+    bool  bossActive   = false;
+    int   bossLife     = BOSS_MAX_LIFE;
+    float bossX        = 800.0f;
+    float bossY        = 12.0f * cell_size;   // feet on the boss-room floor (row 12)
+    float bossVX       = 0.0f;
+    float bossVY       = 0.0f;
+    int   bossDir      = -1;
+    int   bossState    = BOSS_WALK;
+    int   bossTimer    = 0;
+    int   bossHitTimer = 0;
+    int   bossCycle    = 0;
+
 
     // Enemy & Projectile arrays
     int enemyCount = 0;
@@ -1640,17 +2362,105 @@ int main()
 
     Clock animationClock;
 
+    // ---------------- LEVEL MENU: jump straight to a level ----------------
+    bool menuOpen = false;
+    bool showControls = false;
+    bool paused = false;
+
+    
+
+    // Level 3 loop: go back to screen 1 and start the given lap
+      
+
     // ---------------- GAME LOOP ----------------
 
     Event event;
-    sf::Clock clock;
     while (window.isOpen())
     {  
-        float dt = clock.restart().asSeconds();
+        
         while (window.pollEvent(event))
         {
             if (event.type == Event::Closed)
                 window.close();
+
+           // Level menu: click the button (top right), then pick an item
+            if (event.type == Event::MouseButtonPressed &&
+                event.mouseButton.button == Mouse::Left)
+            {
+                float mx = static_cast<float>(event.mouseButton.x);
+                float my = static_cast<float>(event.mouseButton.y);
+
+                if (showControls)
+                {
+                    showControls = false;   // any click goes back to the menu
+                }
+                else if (pointInRect(mx, my, MENU_BTN_X, MENU_BTN_Y,
+                                     MENU_BTN_SIZE, MENU_BTN_SIZE))
+                {
+                    menuOpen = !menuOpen;
+                }
+                else if (menuOpen)
+                {
+                    bool hitItem = false;
+
+                    for (int i = 0; i < MENU_ITEMS; i++)
+                    {
+                        if (pointInRect(mx, my, menuItemX(), menuItemY(i),
+                                        menuItemW(), MENU_ITEM_H))
+                        {
+                            hitItem = true;
+
+                            if (i == 0)
+                                menuOpen = false;        // Resume
+                            else if (i == 1)
+                                showControls = true;     // View Controls
+                            else
+{
+    int newLevel = i - 1;    // Level 1, 2, 3
+    showControls = false;
+
+    if (loadLevel(newLevel, lvl, bgTex, bgSprite,
+                  currentRoom, roomSize, roomW, imgH, scale))
+    {
+        currentLevel = newLevel;
+        bossRoom = false;
+        bossActive = false;
+        bossLife = BOSS_MAX_LIFE;
+        onLadder = false;
+        onGround = true;
+        velocityY = 0.0f;
+        player_x = 100.0f;
+        player_y = findStartY(lvl, player_x) - 4.0f;
+
+        // Fresh start (also clears Game Over)
+        playerLife = 100;
+        playerLives = 3;
+        hurtTimer = 0;
+        attackTimer = 0;
+        shootTimer = 0;
+        gameOver = false;
+
+        loadEnemiesForRoom(currentLevel, currentRoom, bossRoom,
+                           enemyType, enemyX, enemyY, enemyBaseY,
+                           enemyVX, enemyVY, enemyDir, enemyAlive,
+                           enemyOnGround, enemyFired, enemyTimer, enemyCount,
+                           eBulletActive, pBulletActive);
+    }
+    else
+    {
+        cout << "Error: Could not load the level background" << endl;
+    }
+
+    menuOpen = false;
+}
+                            break;
+                        }
+                    }
+
+                    if (!hitItem)
+                        menuOpen = false;                // click outside = resume
+                }
+            }
 
             if (event.type == Event::KeyPressed)
             {
@@ -1660,6 +2470,8 @@ int main()
                 // Restart game when Game Over
                 if (gameOver && event.key.code == Keyboard::R)
                 {
+                    level3Lap = 0;
+                    playerLives = 3;
                     playerLife = 100;
                     hurtTimer = 0;
                     attackTimer = 0;
@@ -1667,6 +2479,7 @@ int main()
                     score = 0;
                     gameOver = false;
                     bossRoom = false;
+                    bossActive = false;
                     currentRoom = 0;
                     onLadder = false;
                     velocityY = 0.0f;
@@ -1681,7 +2494,7 @@ int main()
                                        eBulletActive, pBulletActive);
                 }
 
-                if (!gameOver)
+                if (!gameOver && !paused)
                 {
                     // Jump from the ground: Up or Z
                     if ((event.key.code == Keyboard::Up || event.key.code == Keyboard::Z) &&
@@ -1729,14 +2542,19 @@ int main()
                     }
                 }
             }
+                    paused = menuOpen || showControls;
+
+        if (paused && lvlMusic.getStatus() == Music::Playing)
+            lvlMusic.pause();
+        else if (!paused && lvlMusic.getStatus() == Music::Paused)
+            lvlMusic.play();
         }
 
-        if (!gameOver)
+        if (!gameOver && !paused)
         {
             if (player_y - PLAYER_HALF_WIDTH > screen_y && !onLadder)
             {
                 playerLife = 0;
-                gameOver = true;
             }
 
             if (hurtTimer > 0) hurtTimer--;
@@ -1744,7 +2562,7 @@ int main()
             if (shootTimer > 0) shootTimer--;
         }
         
-        if (!gameOver)
+        if (!gameOver && !paused)
         {
             // ---------------- INPUT ----------------
 
@@ -1808,6 +2626,33 @@ int main()
                 }
             }
 
+                        // LEVEL 3 LOOP: decoy ladders (screens 1-5) repeat the lap,
+            // the real ladder (last screen) goes to lap 2, and then to the boss.
+           if (onLadder && !bossRoom && currentLevel == 3 &&
+                 player_y > screen_y + 20.0f &&
+                (currentRoom != roomSize - 1 || level3Lap == 0))
+                {
+                int newLap = level3Lap;              // wrong ladder -> same lap again
+                if (currentRoom == roomSize - 1)
+                newLap = 1;                      // real ladder on lap 1 -> lap 2
+
+                 level3Lap = newLap;
+                currentRoom = 0;
+                    bgSprite.setTextureRect(IntRect(0, 0, roomW, imgH));
+                loadRoom(lvl, currentLevel, currentRoom, false);
+
+                player_x = 100.0f;
+                player_y = findStartY(lvl, player_x) - 4.0f;        
+                 velocityY = 0.0f;
+                 onLadder = false;
+                 onGround = true;
+
+    loadEnemiesForRoom(currentLevel, currentRoom, bossRoom,
+                       enemyType, enemyX, enemyY, enemyBaseY,
+                       enemyVX, enemyVY, enemyDir, enemyAlive,
+                       enemyOnGround, enemyFired, enemyTimer, enemyCount,
+                       eBulletActive, pBulletActive);
+}
             // Went completely down the bottom of the ladder -> boss room
             if (onLadder && !bossRoom && player_y > screen_y + 20.0f)
             {
@@ -1818,12 +2663,25 @@ int main()
                                    enemyVX, enemyVY, enemyDir, enemyAlive,
                                    enemyOnGround, enemyFired, enemyTimer, enemyCount,
                                    eBulletActive, pBulletActive);
+                bossActive = true;
+                bossLife = BOSS_MAX_LIFE;
+                bossX = 800.0f;
+                bossY = 12.0f * cell_size;
+                bossVX = 0.0f;
+                bossVY = 0.0f;
+                bossDir = -1;
+                bossState = BOSS_WALK;
+                bossTimer = 0;
+                bossHitTimer = 0;
+                bossCycle = 0;
+
                 player_y = 10.0f;      // appear at the top, still on the ladder
             }
             // Climbed back up out of the boss room -> previous screen
             else if (onLadder && bossRoom && player_y < 0.0f)
             {
                 bossRoom = false;
+                bossActive = false;
                 loadRoom(lvl, currentLevel, currentRoom, false);
                 loadEnemiesForRoom(currentLevel, currentRoom, bossRoom,
                                    enemyType, enemyX, enemyY, enemyBaseY,
@@ -1972,14 +2830,95 @@ int main()
                                    eBulletActive, eBulletX, eBulletY,
                                    eBulletVX, eBulletVY, eBulletKind,
                                    pBulletActive, pBulletX, pBulletY, pBulletVX);
+                
+                 if (bossRoom)
+            {
+                updateBoss(lvl, player_x, player_y, currentHeight,
+                           facing, attackTimer,
+                           playerLife, hurtTimer, score,
+                           bossActive, bossLife,
+                           bossX, bossY, bossVX, bossVY,
+                           bossDir, bossState, bossTimer,
+                           bossHitTimer, bossCycle,
+                           eBulletActive, eBulletX, eBulletY,
+                           eBulletVX, eBulletVY, eBulletKind,
+                           pBulletActive, pBulletX, pBulletY);
+            }
 
+            // ---------------- BOSS DEFEATED -> NEXT LEVEL ----------------
+            // The boss is dead when we are in the boss room, he is no longer
+            // active and his life is 0. Levels 1 -> 2 -> 3 exist for now.
+            if (bossRoom && !bossActive && bossLife <= 0 && currentLevel < 3)
+            {
+                currentLevel++;
+                bossRoom = false;
+
+                // Loads the new background and screen 1 of the new level
+                if (loadLevel(currentLevel, lvl, bgTex, bgSprite,
+                              currentRoom, roomSize, roomW, imgH, scale))
+                {
+                    player_x = 100.0f;
+                    player_y = findStartY(lvl, player_x) - 4.0f;
+                    velocityY = 0.0f;
+                    onLadder = false;
+                    onGround = true;
+
+                    loadEnemiesForRoom(currentLevel, currentRoom, bossRoom,
+                                       enemyType, enemyX, enemyY, enemyBaseY,
+                                       enemyVX, enemyVY, enemyDir, enemyAlive,
+                                       enemyOnGround, enemyFired, enemyTimer, enemyCount,
+                                       eBulletActive, pBulletActive);
+                }
+                else
+                {
+                    cout << "Error: Could not load " << backgroundFile(currentLevel) << endl;
+                    window.close();
+                }
+
+                bossLife = BOSS_MAX_LIFE;   // so this block runs only once
+            }
+
+                  // 3 lives of the player 
             if (playerLife <= 0)
-                gameOver = true;
+            {
+                playerLives--;
+
+                if (playerLives > 0)
+                {
+                    // Respawn at the start of the current screen
+                    playerLife = 100;
+                    hurtTimer = 90;              // blinking safety time after respawn
+                    attackTimer = 0;
+                    shootTimer = 0;
+                    onLadder = false;
+                    onGround = true;
+                    velocityY = 0.0f;
+                    player_x = 100.0f;
+                    player_y = findStartY(lvl, player_x) - 4.0f;
+                    bossWeaponActive = false;
+
+                    // Resets enemies and clears all bullets so nothing kills you instantly
+                    loadEnemiesForRoom(currentLevel, currentRoom, bossRoom,
+                                       enemyType, enemyX, enemyY, enemyBaseY,
+                                       enemyVX, enemyVY, enemyDir, enemyAlive,
+                                       enemyOnGround, enemyFired, enemyTimer, enemyCount,
+                                       eBulletActive, pBulletActive);
+                }
+                else
+                {
+                    gameOver = true;
+                }
+            }
+                
         }
 
         // ---------------- DRAW ----------------
 
-        window.clear();
+        // In the boss room the screen colour comes from bossBackgroundColor()
+        if (bossRoom)
+            window.clear(bossBackgroundColor(currentLevel));
+        else
+            window.clear();
 
         display_level(window, lvl, bgSprite , blockSprite, ladderSprite, bossRoom);
 
@@ -1998,6 +2937,11 @@ int main()
                               shooterBoltSprite, fishFireballSprite,
                               pBulletActive, pBulletX, pBulletY, pBulletVX,
                               PlayerBulletSprite);
+                        
+                         drawBoss(window, bossSprite,
+                         bossActive, bossLife,
+                         bossX, bossY, bossDir,
+                         bossState, bossTimer, bossHitTimer);
 
         Vector2f position(player_x, player_y);
         Vector2f scale(3.0f * facing, 3.0f);
@@ -2087,17 +3031,30 @@ int main()
             window.draw(lifeBlockSprite);
         }
 
+        
         if (fontLoaded)
         {
-            hudText.setString("LIFE: " + to_string(playerLife) +
-                              "   SCORE: " + to_string(score) +
-                              "   SCREEN: " + to_string(currentRoom + 1) +
-                              "   [X/Space: Whip | F: Shoot]");
-            window.draw(hudText);
+                 string lapText = "";
+            if (currentLevel == 3)
+                lapText = "   LAP: " + to_string(level3Lap + 1) + "/2";
 
+            hudText.setString("LIVES: " + to_string(playerLives) +
+                              "   LIFE: " + to_string(playerLife) +
+                              "   SCORE: " + to_string(score) +
+                              "   SCREEN: " + to_string(currentRoom + 1) + lapText);
+
+            window.draw(hudText);
+        
             if (gameOver)
                 window.draw(gameOverText);
         }
+
+        // Level menu button (drawn last so it is on top)
+        Vector2i mousePos = Mouse::getPosition(window);
+        drawLevelMenu(window, menuOpen, currentLevel, hudFont, fontLoaded,
+                      static_cast<float>(mousePos.x), static_cast<float>(mousePos.y));
+                if (showControls)
+            drawControlsPanel(window, hudFont, fontLoaded);
 
         window.display();
     }
@@ -2105,13 +3062,6 @@ int main()
     // ---------------- CLEANUP ----------------
 
     lvlMusic.stop();
-
-    for (int i = 0; i < height; i++)
-    {
-        delete[] lvl[i];
-    }
-
-    delete[] lvl;
 
     return 0;
 }
